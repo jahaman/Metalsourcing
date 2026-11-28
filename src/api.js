@@ -4,6 +4,7 @@ import { matches } from './catalog.js';
 import { json } from './html.js';
 import { notifyRequest } from './mail.js';
 import { saveFile, allowed, MAX_FILE, MAX_FILES } from './files.js';
+import { currentUser } from './auth.js';
 
 export async function handle(request, env, url, path, ctx) {
 	if (path === '/api/match' && request.method === 'GET') {
@@ -173,9 +174,14 @@ async function createRequest(request, env, ctx) {
 	}
 
 	const ref = 'MS-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase();
+	const user = await currentUser(request, env).catch(() => null);
 
-	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, region, country, industry, origin, certs, annual_spend, nda, message, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.message, contact.lang).first();
+	if (user) {
+		contact.email = user.email; // a signed-in request is always filed under the account's address
+	}
+
+	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, region, country, industry, origin, certs, annual_spend, nda, message, lang, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.message, contact.lang, user ? user.id : null).first();
 
 	for (const i of items) {
 		const saved = await env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, library_id, kind, title, part, product, shape, dims, alloy, finish, length, quantity, qty_unit, annual_usage, annual_unit, required_by, note)

@@ -13,6 +13,7 @@ import { json } from './html.js';
 import * as site from './site.js';
 import * as admin from './admin.js';
 import * as api from './api.js';
+import * as auth from './auth.js';
 
 export default {
 	async fetch(request, env, ctx) {
@@ -35,9 +36,11 @@ export default {
 			const cookie = (request.headers.get('cookie') || '').match(/(?:^|;\s*)lang=(en|fr)/);
 			const browser = /^fr\b/i.test(request.headers.get('accept-language') || '') ? 'fr' : 'en';
 			const lang = asked === 'fr' || asked === 'en' ? asked : (cookie ? cookie[1] : browser);
-			const ctxSite = { env, url, path, lang, t: translator(lang) };
+			const user = await auth.currentUser(request, env).catch(() => null);
+			const ctxSite = { env, url, path, lang, t: translator(lang), user };
 
-			let response = await site.handle(request, ctxSite);
+			let response = path.startsWith('/account') || path.startsWith('/auth/') ? await auth.handle(request, ctxSite) : null;
+			response = response || await site.handle(request, ctxSite);
 
 			if (!response) {
 				return env.ASSETS.fetch(request);

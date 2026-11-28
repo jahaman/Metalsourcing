@@ -366,6 +366,8 @@ async function requestPage(c) {
   </div>
 </fieldset>`;
 
+	const u = c.user || {};
+	const signin = c.user ? '' : `<p class="ms-hint ms-signin-hint"><a href="/account/login?next=/request">${e(t('nav_signin'))}</a> ${e(t('request_signin_hint'))}</p>`;
 	const radios = (name, rows, checked) => rows.map(([v, l, hint]) => `<label class="ms-radio"><input type="radio" name="${name}" value="${v}"${v === checked ? ' checked' : ''}> <span><b>${e(l)}</b>${hint ? `<small>${e(hint)}</small>` : ''}</span></label>`).join('');
 
 	const body = `
@@ -395,15 +397,16 @@ async function requestPage(c) {
       </div>
       <aside class="ms-request__contact ms-panel">
         <h2>${e(t('request_details'))}</h2>
-        <label class="ms-field"><span>${e(t('company'))} *</span><input name="company" required maxlength="120" autocomplete="organization"></label>
-        <label class="ms-field"><span>${e(t('name'))} *</span><input name="name" required maxlength="100" autocomplete="name"></label>
-        <label class="ms-field"><span>${e(t('email_work'))} *</span><input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-        <label class="ms-field"><span>${e(t('phone'))} *</span><input name="phone" type="tel" required maxlength="40" autocomplete="tel"></label>
+        ${signin}
+        <label class="ms-field"><span>${e(t('company'))} *</span><input name="company" required maxlength="120" autocomplete="organization" value="${e(u.company || '')}"></label>
+        <label class="ms-field"><span>${e(t('name'))} *</span><input name="name" required maxlength="100" autocomplete="name" value="${e(u.name || '')}"></label>
+        <label class="ms-field"><span>${e(t('email_work'))} *</span><input name="email" type="email" required maxlength="160" autocomplete="email" value="${e(u.email || '')}"${c.user ? ' readonly' : ''}></label>
+        <label class="ms-field"><span>${e(t('phone'))} *</span><input name="phone" type="tel" required maxlength="40" autocomplete="tel" value="${e(u.phone || '')}"></label>
         <div class="ms-two">
-          <label class="ms-field"><span>${e(t('country'))} *</span>${select('country', [['Canada', 'Canada'], ['United States', t('usa')], ['Mexico', t('mexico')], ['Other', t('other')]], { required: true })}</label>
-          <label class="ms-field"><span>${e(t('region'))}</span><input name="region" maxlength="60" autocomplete="address-level1"></label>
+          <label class="ms-field"><span>${e(t('country'))} *</span>${select('country', [['Canada', 'Canada'], ['United States', t('usa')], ['Mexico', t('mexico')], ['Other', t('other')]], { required: true }).replace(`value="${e(u.country || '')}"`, `value="${e(u.country || '')}" selected`)}</label>
+          <label class="ms-field"><span>${e(t('region'))}</span><input name="region" maxlength="60" autocomplete="address-level1" value="${e(u.region || '')}"></label>
         </div>
-        <label class="ms-field"><span>${e(t('city_ship'))}</span><input name="city" maxlength="120" autocomplete="address-level2"></label>
+        <label class="ms-field"><span>${e(t('city_ship'))}</span><input name="city" maxlength="120" autocomplete="address-level2" value="${e(u.city || '')}"></label>
         <label class="ms-field"><span>${e(t('industry'))}</span>${select('industry', INDUSTRIES.map(k => [t('ind_' + k), t('ind_' + k)]), { empty: '—' })}</label>
         <label class="ms-field"><span>${e(t('annual_spend'))} *</span>${select('annual_spend', SPEND.map(k => [k, t('spend_' + k)]), { empty: t('choose'), required: true })}</label>
         <fieldset class="ms-field ms-choices"><legend>${e(t('origin'))}</legend>${radios('origin', [['any', t('origin_any'), t('origin_any_hint')], ['domestic', t('origin_domestic'), t('origin_domestic_hint')], ['offshore', t('origin_offshore'), t('origin_offshore_hint')]], 'any')}</fieldset>

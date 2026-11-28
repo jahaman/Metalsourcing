@@ -6,6 +6,7 @@ import { profileUrl, dieTable } from './site.js';
 import { translator } from './i18n.js';
 import { importDies, parseDieList, loadCatalog, catalogVersion } from './import.js';
 import { readFile, size as fileSize } from './files.js';
+import { hashPassword as adminHashPassword } from './auth.js';
 
 const SPEND_LABEL = { lt50k: '< $50k', '50k-250k': '$50k–250k', '250k-1m': '$250k–1M', '1m-5m': '$1–5M', gt5m: '> $5M' };
 const ORIGIN_LABEL = { any: 'Best total cost', domestic: 'North American mills only', offshore: 'Offshore preferred' };
@@ -82,6 +83,7 @@ export async function handle(request, env, url, path) {
 	if ((m = path.match(/^\/admin\/profiles\/(\d+)\/dies$/)) && post) return dieSave(db, request, Number(m[1]));
 	if (path === '/admin/manufacturers') return post ? manufacturerSave(db, request) : manufacturersPage(db, flash);
 	if (path === '/admin/options') return post ? optionSave(db, request) : optionsPage(db, flash);
+	if (path === '/admin/users') return post ? userSave(db, request) : usersPage(db, flash);
 	if (path === '/admin/import') return post ? importSave(db, request) : importPage(db, flash);
 	if (path === '/admin/import/catalog' && post) return catalogReload(db);
 
@@ -146,12 +148,14 @@ function requestTable(rows) {
 	if (!rows.length) return '<p class="ms-hint">No requests yet.</p>';
 
 	return `<table class="ms-table ms-table--admin"><thead><tr><th>Ref</th><th>Date</th><th>Customer</th><th>Annual purchases</th><th>Items</th><th>Files</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr>
-<td><a href="/admin/requests/${r.id}" class="ms-mono">${e(r.ref)}</a></td><td>${e(r.created_at.slice(0, 16))}</td><td>${e(r.company || r.name)}<br><small>${e(r.email)} · ${e([r.region, r.country].filter(Boolean).join(', '))}</small></td><td>${e(SPEND_LABEL[r.annual_spend] || '—')}</td><td>${r.items}</td><td>${r.files || ''}</td><td><span class="ms-status ms-status--${e(r.status.replace(' ', '-'))}">${e(r.status)}</span></td></tr>`).join('')}</tbody></table>`;
+<td><a href="/admin/requests/${r.id}" class="ms-mono">${e(r.ref)}</a></td><td>${e(r.created_at.slice(0, 16))}</td><td>${e(r.company || r.name)}${r.user_id ? ' <span class="ms-badge">account</span>' : ''}<br><small>${e(r.email)} · ${e([r.region, r.country].filter(Boolean).join(', '))}</small></td><td>${e(SPEND_LABEL[r.annual_spend] || '—')}</td><td>${r.items}</td><td>${r.files || ''}</td><td><span class="ms-status ms-status--${e(r.status.replace(' ', '-'))}">${e(r.status)}</span></td></tr>`).join('')}</tbody></table>`;
 }
 
 async function requestsList(db, url, flash) {
 	const status = STATUSES.includes(url.searchParams.get('status')) ? url.searchParams.get('status') : '';
-	const rows = (await db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS items, (SELECT COUNT(*) FROM files f WHERE f.request_id = r.id) AS files FROM requests r ${status ? 'WHERE status = ?' : ''} ORDER BY r.id DESC LIMIT 200`).bind(...(status ? [status] : [])).all()).results;
+	const userId = Number(url.searchParams.get('user')) || 0;
+	const where = [status ? 'status = ?' : '', userId ? 'user_id = ?' : ''].filter(Boolean);
+	const rows = (await db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS items, (SELECT COUNT(*) FROM files f WHERE f.request_id = r.id) AS files FROM requests r ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY r.id DESC LIMIT 200`).bind(...(status ? [status] : []), ...(userId ? [userId] : [])).all()).results;
 	const tabs = [['', 'All']].concat(STATUSES.map(s => [s, s])).map(([s, label]) => `<a href="/admin/requests${s ? '?status=' + encodeURIComponent(s) : ''}"${s === status ? ' aria-current="page"' : ''}>${e(label)}</a>`).join('');
 
 	return html(adminPage({ title: 'Requests', active: 'requests', flash, body: `<h1>Requests</h1><nav class="ms-tabs">${tabs}</nav>${requestTable(rows)}` }));
@@ -479,6 +483,35 @@ async function catalogReload(db) {
 	const result = await loadCatalog(db, { force: true });
 
 	return redirect('/admin/manufacturers?ok=' + encodeURIComponent(`Standard catalogs reloaded: ${result.dies} dies, ${result.newProfiles} new profiles`));
+}
+
+/* ------------------------------------------------------------------ customer accounts */
+
+async function usersPage(db, flash) {
+	const rows = (await db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM requests r WHERE r.user_id = u.id) AS requests FROM users u ORDER BY u.id DESC LIMIT 500`).all()).results;
+
+	const body = `<h1>Customer accounts <small>${rows.length}</small></h1>
+<p class="ms-hint">Customers sign in with Google or email and password. Use "Set password" when someone can't reset theirs by email; send them the new password yourself.</p>
+<table class="ms-table ms-table--admin"><thead><tr><th>Company</th><th>Name</th><th>Email</th><th>Sign-in</th><th>Requests</th><th>Created</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+${rows.map(u => `<tr><td>${e(u.company) || '—'}</td><td>${e(u.name)}</td><td><a href="mailto:${e(u.email)}">${e(u.email)}</a>${u.email_verified ? '' : ' <span class="ms-badge ms-badge--warn">unverified</span>'}</td><td>${[u.google_sub ? 'Google' : '', u.password ? 'password' : ''].filter(Boolean).join(' + ')}</td><td><a href="/admin/requests?user=${u.id}">${u.requests}</a></td><td>${e(u.created_at.slice(0, 10))}</td><td>${e((u.last_login || '').slice(0, 16)) || '—'}</td>
+<td><form method="post" class="ms-row-form"><input type="hidden" name="id" value="${u.id}"><input name="password" type="text" minlength="10" placeholder="New password" aria-label="New password" autocomplete="off"><button class="ms-btn">Set password</button></form></td></tr>`).join('')}
+</tbody></table>`;
+
+	return html(adminPage({ title: 'Customers', active: 'users', flash, body }));
+}
+
+async function userSave(db, request) {
+	const data = await form(request);
+	const password = String(data.password || '');
+
+	if (password.length < 10) return redirect('/admin/users?ok=' + encodeURIComponent('Passwords need at least 10 characters'));
+
+	await db.batch([
+		db.prepare(`UPDATE users SET password = ? WHERE id = ?`).bind(await adminHashPassword(password), Number(data.id)),
+		db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(Number(data.id))
+	]);
+
+	return redirect('/admin/users?ok=Password set');
 }
 
 /* ------------------------------------------------------------------ options */

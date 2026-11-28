@@ -356,3 +356,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ms-libitem__img img { max-width: 100%; height: auto; }
 .ms-libcard__ref { font-weight: 600; color: inherit; }
 @media (max-width: 860px) { .ms-libitem { grid-template-columns: 1fr; } }
+
+/* Accounts */
+.ms-auth { display: flex; justify-content: center; }
+.ms-auth__box { width: 100%; max-width: 440px; padding: 28px; }
+.ms-auth__box h1 { font-size: 1.6rem; margin-bottom: 14px; }
+.ms-btn--google { background: #fff; border: 1px solid var(--line-2); color: #1f1f1f; gap: 10px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.ms-btn--google:hover { background: #f8f9fa; }
+.ms-or { display: flex; align-items: center; gap: 10px; color: var(--steel); font-size: .85rem; margin: 16px 0; }
+.ms-or::before, .ms-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.ms-nav__account { font-weight: 500; }
+.ms-inline { display: inline; }
+.ms-signin-hint { margin-top: -6px; }
+/* Header: keep search and nav on one row on laptop screens */
+@media (min-width: 1100px) {
+	.ms-header__row { flex-wrap: nowrap; gap: 14px; }
+	.ms-search { flex: 1 1 200px; min-width: 160px; }
+	.ms-nav { flex-wrap: nowrap; white-space: nowrap; gap: 2px; }
+	.ms-nav a { padding: 8px 8px; font-size: .92rem; }
+	.ms-logo small { white-space: nowrap; }
+}

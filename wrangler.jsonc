@@ -6,13 +6,16 @@
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
-		"run_worker_first": ["/", "/catalog", "/search", "/custom", "/request", "/resources", "/library", "/library/*", "/p/*", "/admin", "/admin/*", "/api/*", "/robots.txt", "/sitemap.xml"]
+		"run_worker_first": ["/", "/catalog", "/search", "/custom", "/request", "/resources", "/library", "/library/*", "/p/*", "/admin", "/admin/*", "/api/*", "/robots.txt", "/sitemap.xml", "/account", "/account/*", "/auth/*"]
 	},
 	// The database is created on the first deploy (no ID needed) and its tables on the first request.
 	"d1_databases": [
 		{ "binding": "DB", "database_name": "metalsourcing" }
 	],
 	"observability": { "enabled": true }
+	// Account e-mails (verification, password reset) through Cloudflare Email Service, once metalsourcing.ca
+	// is onboarded to Email Sending: "send_email": [{ "name": "EMAIL" }] and MAIL_FROM in "vars".
+	// Google Sign-In: secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (Settings → Variables and Secrets).
 	// E-mail for new requests (after Email Routing is on for metalsourcing.ca):
 	// "send_email": [{ "name": "MAILER", "destination_address": "you@example.com" }],
 	// "vars": { "MAIL_FROM": "requests@metalsourcing.ca", "MAIL_TO": "you@example.com" }

@@ -24,7 +24,7 @@ const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link 
 /**
  * Public page shell.
  */
-export function page({ t, lang, url, title, description = '', body, active = '', query = '', canonical = '', image = '', noindex = false, home = false }) {
+export function page({ t, lang, url, user = null, title, description = '', body, active = '', query = '', canonical = '', image = '', noindex = false, home = false }) {
 	const other = lang === 'fr' ? 'en' : 'fr';
 	const origin = url ? url.origin : '';
 	const withLang = (path, l) => origin + path + (path.includes('?') ? '&' : '?') + 'lang=' + l;
@@ -76,6 +76,7 @@ ${SVG_DEFS}
     <nav class="ms-nav" aria-label="Main">
       ${nav.map(([href, label, key]) => `<a href="${href}"${active === key ? ' aria-current="page"' : ''}>${e(label)}</a>`).join('')}
       <a href="/request" class="ms-nav__request"${active === 'request' ? ' aria-current="page"' : ''}>${e(t('nav_request'))} <span class="ms-count" data-request-count>0</span></a>
+      ${user ? `<a href="/account" class="ms-nav__account"${active === 'account' ? ' aria-current="page"' : ''} title="${e(user.email)}">${e(t('nav_account'))}</a>` : `<a href="/account/login" class="ms-nav__account"${active === 'account' ? ' aria-current="page"' : ''}>${e(t('nav_signin'))}</a>`}
       <a href="?lang=${other}" class="ms-lang" hreflang="${other}">${other.toUpperCase()}</a>
     </nav>
   </div>
@@ -102,7 +103,7 @@ export function logo() {
  * Admin page shell.
  */
 export function adminPage({ title, body, active = '', flash = '' }) {
-	const nav = [['/admin', 'Dashboard', 'dashboard'], ['/admin/requests', 'Requests', 'requests'], ['/admin/profiles', 'Profiles', 'profiles'], ['/admin/manufacturers', 'Extruders', 'manufacturers'], ['/admin/options', 'Options', 'options']];
+	const nav = [['/admin', 'Dashboard', 'dashboard'], ['/admin/requests', 'Requests', 'requests'], ['/admin/profiles', 'Profiles', 'profiles'], ['/admin/users', 'Customers', 'users'], ['/admin/manufacturers', 'Mills', 'manufacturers'], ['/admin/options', 'Options', 'options']];
 
 	return `<!doctype html>
 <html lang="en">

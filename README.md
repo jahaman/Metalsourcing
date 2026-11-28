@@ -66,6 +66,20 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 - Customers see our reference (L-0123), the weight and the drawing, and add a profile to their quote request with quantities. The mill and its die number show in the admin (request view; Profiles search by die number).
 - `scripts/jindal_library.py` cuts each drawing out of the catalog PDF into `public/lib/<hash>.png`. The file name is a hash, so the die number isn't in it, and the label and the mill's footer are left out. `data/library.json` is loaded into the `library` table when its `version` changes.
 
+## Customer accounts
+
+- Customers sign in with Google or with email and password (`src/auth.js`). They can then see their quote requests and status at `/account`, and their company details fill in the quote form.
+- **Google Sign-In:**
+  1. In Google Cloud Console → APIs & Services → Credentials, create an OAuth client (Web application).
+  2. Add the authorized redirect URIs `https://metalsourcing.ca/auth/google/callback` and `https://metalsourcing.giahanghir.workers.dev/auth/google/callback`.
+  3. In Cloudflare, add the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button appears once both are set.
+- **Account e-mails:** email confirmation and password-reset links go out through Cloudflare Email Service once metalsourcing.ca is onboarded to Email Sending. Set that up by adding `"send_email": [{ "name": "EMAIL" }]` and `"vars": { "MAIL_FROM": "no-reply@metalsourcing.ca" }` to `wrangler.jsonc`. Until then accounts work but stay "unverified", and admin → Customers can set a new password for someone.
+- **Security:**
+  - Passwords are stored as PBKDF2-SHA256 (100,000 iterations).
+  - Sessions are random tokens; only their SHA-256 is stored, in an HttpOnly, Secure, SameSite=Lax cookie that lasts 30 days.
+  - POSTs from other sites are refused.
+  - A request sent while signed in is always filed under the account's email.
+
 ## SEO
 
 - **Titles and descriptions:** each page has a descriptive title and meta description, for example "Aluminum Angle Extrusions: 326 standard sizes" or "Heat sink aluminum extrusion profile L-1362".

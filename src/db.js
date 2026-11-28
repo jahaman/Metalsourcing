@@ -4,7 +4,7 @@
 import { normalize, weightPerFoot, title, dimKey } from '../public/shapes.js';
 import { loadCatalog, loadLibrary } from './import.js';
 
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -109,7 +109,35 @@ const SCHEMA = [
 		h INTEGER DEFAULT 0,
 		active INTEGER NOT NULL DEFAULT 1
 	)`,
-	`CREATE INDEX IF NOT EXISTS library_cat ON library (category, active)`
+	`CREATE INDEX IF NOT EXISTS library_cat ON library (category, active)`,
+	// v5: customer accounts (email + password, or Google)
+	`CREATE TABLE IF NOT EXISTS users (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		email TEXT NOT NULL UNIQUE,
+		name TEXT DEFAULT '',
+		company TEXT DEFAULT '',
+		phone TEXT DEFAULT '',
+		country TEXT DEFAULT '',
+		region TEXT DEFAULT '',
+		city TEXT DEFAULT '',
+		password TEXT DEFAULT '',
+		google_sub TEXT UNIQUE,
+		email_verified INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		last_login TEXT
+	)`,
+	`CREATE TABLE IF NOT EXISTS sessions (
+		token TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL,
+		expires INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+	`CREATE TABLE IF NOT EXISTS user_tokens (
+		token TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL,
+		kind TEXT NOT NULL,
+		expires INTEGER NOT NULL
+	)`
 ];
 
 // v2: RFQ details. Each runs once; "duplicate column" errors (already migrated) are ignored.
@@ -128,7 +156,8 @@ const COLUMNS = [
 	['request_items', 'annual_unit', "TEXT DEFAULT ''"],
 	['request_items', 'required_by', "TEXT DEFAULT ''"],
 	['request_items', 'product', "TEXT DEFAULT ''"],
-	['request_items', 'library_id', 'INTEGER']
+	['request_items', 'library_id', 'INTEGER'],
+	['requests', 'user_id', 'INTEGER']
 ];
 
 // The real extruders and their dies come from data/catalog.json (src/import.js)
