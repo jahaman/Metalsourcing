@@ -113,6 +113,19 @@ export function parseQuery(q) {
 }
 
 export async function search(db, q) {
+	// A die number ("ES05468", "SA-00047", "C-018114"): the profiles that die belongs to
+	const die = String(q || '').trim().toUpperCase().replace(/\s+/g, '');
+
+	if (/^[A-Z]{1,4}-?[0-9][0-9A-Z-]{2,}$/.test(die)) {
+		const ids = (await db.prepare(`SELECT DISTINCT profile_id FROM dies WHERE REPLACE(UPPER(die_number), '-', '') LIKE ?`).bind(die.replace(/-/g, '') + '%').all()).results.map(r => r.profile_id);
+
+		if (ids.length) {
+			const rows = (await listProfiles(db, { limit: 2000 })).filter(p => ids.includes(p.id));
+
+			return { shape: '', numbers: [], results: rows.slice(0, 60) };
+		}
+	}
+
 	const { shape, numbers } = parseQuery(q);
 	const words = String(q || '').toLowerCase().split(/\s+/).filter(w => w.length > 2 && !/\d/.test(w));
 	const rows = await listProfiles(db, { shape, limit: 2000 });
@@ -122,9 +135,15 @@ export async function search(db, q) {
 		let score = shape ? 2 : 0;
 		let hit = 0;
 
+		// Each dimension can match one number only ("2 x 2 x 1/8" is not a 1 x 2 x 1/8 angle)
+		const left = values.slice();
+
 		for (const n of numbers) {
-			if (values.some(v => Math.abs(v - n) <= Math.max(0.005, 0.015 * v))) { hit++; }
+			const i = left.findIndex(v => Math.abs(v - n) <= Math.max(0.005, 0.015 * v));
+			if (i >= 0) { hit++; left.splice(i, 1); }
 		}
+
+		if (numbers.length && hit === numbers.length && hit === values.length) { score += 2; }
 
 		if (numbers.length) {
 			if (!hit) { return null; }

@@ -36,19 +36,20 @@ export const SHAPES = {
 	},
 	tee: {
 		name: 'Tee', name_fr: 'Té',
-		params: [['b', 'Width'], ['h', 'Height'], ['t', 'Thickness']],
-		check: d => d.t > 0 && d.t < d.b && d.t < d.h,
-		area: d => d.b * d.t + (d.h - d.t) * d.t,
+		params: [['b', 'Flange width'], ['h', 'Height'], ['tf', 'Flange thickness'], ['tw', 'Stem thickness']],
+		check: d => d.tf > 0 && d.tw > 0 && d.tw < d.b && d.tf < d.h,
+		area: d => d.b * d.tf + (d.h - d.tf) * d.tw,
 		outline: d => {
-			const s = (d.b - d.t) / 2;
-			return [[[s, 0], [s + d.t, 0], [s + d.t, d.h - d.t], [d.b, d.h - d.t], [d.b, d.h], [0, d.h], [0, d.h - d.t], [s, d.h - d.t]]];
+			const s = (d.b - d.tw) / 2;
+			return [[[s, 0], [s + d.tw, 0], [s + d.tw, d.h - d.tf], [d.b, d.h - d.tf], [d.b, d.h], [0, d.h], [0, d.h - d.tf], [s, d.h - d.tf]]];
 		},
 		dims: d => [
 			{ from: [0, d.h], to: [d.b, d.h], side: 'top', label: d.b },
 			{ from: [0, 0], to: [0, d.h], side: 'left', label: d.h },
-			{ from: [d.b, d.h - d.t], to: [d.b, d.h], side: 'right', label: d.t }
+			{ from: [d.b, d.h - d.tf], to: [d.b, d.h], side: 'right', label: d.tf },
+			{ from: [(d.b - d.tw) / 2, d.h / 3], to: [(d.b + d.tw) / 2, d.h / 3], side: 'inside', label: d.tw }
 		],
-		title: d => `${f(d.b)} × ${f(d.h)} × ${f(d.t)} tee`
+		title: d => d.tf === d.tw ? `${f(d.b)} × ${f(d.h)} × ${f(d.tf)} tee` : `${f(d.b)} × ${f(d.h)} tee`
 	},
 	ibeam: {
 		name: 'I-beam', name_fr: 'Poutre en I',

@@ -61,7 +61,10 @@ export const STRINGS = {
 		footer_note: 'Metal Sourcing is operated by Alummerce Inc., Pointe-Claire, Quebec. Profiles and dies shown are for reference; final dimensions are confirmed with the extruder.',
 		custom_badge: 'Custom',
 		pending_badge: 'Awaiting review',
-		sample_note: 'Sample data — die numbers are placeholders.'
+		sample_note: 'Standard dies from Canadian extruders. Not listed?',
+		see_all: 'See all %s',
+		details: 'Details',
+		inches_note: 'Dimensions in inches. Click a profile for metric sizes, die notes and to add it to your request.'
 	},
 	fr: {
 		tagline: 'Profilés d’aluminium des extrudeurs canadiens',
@@ -124,7 +127,10 @@ export const STRINGS = {
 		footer_note: 'Metal Sourcing est exploité par Alummerce Inc., Pointe-Claire (Québec). Les profilés et matrices sont donnés à titre indicatif; les dimensions finales sont confirmées avec l’extrudeur.',
 		custom_badge: 'Sur mesure',
 		pending_badge: 'En révision',
-		sample_note: 'Données d’exemple — numéros de matrice fictifs.'
+		sample_note: 'Matrices standard d’extrudeurs canadiens. Introuvable?',
+		see_all: 'Voir les %s',
+		details: 'Détails',
+		inches_note: 'Dimensions en pouces. Cliquez sur un profilé pour les mesures métriques, les notes de matrice et pour l’ajouter à votre demande.'
 	}
 };
 

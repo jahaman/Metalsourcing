@@ -12,7 +12,10 @@ Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare dep
 | `src/site.js` | Public pages: home, catalog, search, profile, custom builder, request list |
 | `src/api.js` | `/api/match`, `/api/profiles` (customer-drawn profiles, saved as *pending*), `/api/requests` |
 | `src/admin.js` | `/admin`: requests, profiles and dies, extruders, options |
-| `src/db.js` | Tables (created on first request) and sample data (loaded into an empty database) |
+| `src/db.js` | Tables (created on first request), extruders and options for an empty database |
+| `src/import.js` | Loads the standard die catalogs and pasted die lists (admin → Extruders → Import a die list) |
+| `data/catalog.json` | Standard dies of Extrudex, Can Art and Signature, grouped into profiles |
+| `data/sources/`, `scripts/` | The source tables and the scripts that build `data/catalog.json` |
 | `src/catalog.js` | Queries and search (understands "2 x 2 x 1/8 angle", "square tube 1", mm) |
 | `src/mail.js` | New-request e-mail via Cloudflare Email Routing (optional) |
 | `src/i18n.js` | English and French text |
@@ -31,8 +34,24 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 
 ## Data
 
-- The sample die numbers start with `S-` and are placeholders.
-- Real catalogs (Extrudex, Can Art, Signature Aluminum, and the unique alustock shapes) will be loaded with an import script, from spreadsheets with one row per die: shape, dimensions, extruder, die number.
+- `data/catalog.json` holds the standard dies of three extruders, grouped into profiles. One profile (shape and size) lists every extruder's die for it:
+  - Extrudex: 405 dies, from their PDF catalog.
+  - Can Art: 576 dies, from canart.com → Standard Shapes.
+  - Signature Aluminum Canada: 1,144 dies, from signaturealum.com → Standard Extrusions. The source is in mm and is converted to inches.
+- Dies join the same profile when every dimension is within 0.002". This covers sizes written differently, such as 3/16" as 0.187, 0.188 or 4.76 mm.
+- Angles and rectangular tubes are stored longer side first.
+- The Worker loads the catalog by itself when `version` in the file changes. Profiles and dies already in the database are kept, and the first load removes the old sample data.
+- **More extruders:**
+  1. Add the extruder in admin → Extruders.
+  2. Click "Import a die list…" and paste their list. The first line names the columns: `die`, `shape`, the shape's dimensions, then `notes`.
+  The import page lists the dimension columns for each shape.
+- **Rebuilding the file:**
+  ```
+  python3 scripts/build_catalog.py data/sources/extrudex.txt data/sources/canart.json data/sources/signature.json /tmp/dies.json
+  node scripts/group_catalog.mjs /tmp/dies.json data/catalog.json
+  ```
+  Then raise `version` in `scripts/group_catalog.mjs`.
+- **Skipped dies:** 9 Signature dies are left out because their listed weight does not match their dimensions (typos in the source), along with Signature's and Can Art's "miscellaneous" shapes. The group script prints the list.
 
 ## Local development
 

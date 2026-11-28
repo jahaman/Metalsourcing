@@ -3,7 +3,7 @@ import { e, html, page } from './html.js';
 import { shapeCounts, listProfiles, getProfile, options, manufacturers, search } from './catalog.js';
 
 const DEFAULT_DIMS = {
-	angle: { a: 2, b: 2, t: 0.125 }, channel: { h: 3, b: 1.5, tw: 0.17, tf: 0.26 }, tee: { b: 2, h: 2, t: 0.25 },
+	angle: { a: 2, b: 2, t: 0.125 }, channel: { h: 3, b: 1.5, tw: 0.17, tf: 0.26 }, tee: { b: 2, h: 2, tf: 0.25, tw: 0.25 },
 	ibeam: { h: 4, b: 2.31, tw: 0.17, tf: 0.29 }, zbar: { h: 1.5, b: 1, t: 0.125 }, flat: { w: 2, t: 0.25 },
 	squarebar: { a: 1 }, roundbar: { d: 1 }, hexbar: { af: 1 }, roundtube: { od: 1.5, wall: 0.125 },
 	squaretube: { a: 2, wall: 0.125 }, recttube: { a: 3, b: 1.5, wall: 0.125 }
@@ -102,18 +102,55 @@ async function home(c) {
 
 async function catalog(c) {
 	const { t } = c;
+	const db = c.env.DB;
 	const shape = SHAPES[c.url.searchParams.get('shape')] ? c.url.searchParams.get('shape') : '';
-	const counts = await shapeCounts(c.env.DB);
-	const profiles = await listProfiles(c.env.DB, { shape });
+	const counts = await shapeCounts(db);
 
 	const tabs = [`<a href="/catalog"${!shape ? ' aria-current="page"' : ''}>${e(t('all_shapes'))}</a>`]
 		.concat(Object.keys(SHAPES).filter(k => counts[k]).map(k => `<a href="/catalog?shape=${k}"${shape === k ? ' aria-current="page"' : ''}>${e(shapeName(c, k))} <span>${counts[k]}</span></a>`)).join('');
+
+	let content;
+
+	if (!shape) {
+		// Every shape: a few of the most common sizes (offered by the most extruders), then "all N"
+		const profiles = await listProfiles(db, { limit: 5000 });
+		content = Object.keys(SHAPES).filter(k => counts[k]).map(k => {
+			const top = profiles.filter(p => p.shape === k).sort((a, b) => (b.mills || 0) - (a.mills || 0) || a.weight - b.weight).slice(0, 6);
+			return `<section class="ms-shape-block"><h2><a href="/catalog?shape=${k}">${e(shapeName(c, k))}</a> <span class="ms-muted">${counts[k]}</span></h2>
+<div class="ms-cards">${top.map(p => card(c, p)).join('')}</div>
+<p><a class="ms-btn" href="/catalog?shape=${k}">${e(t('see_all', counts[k]))}</a></p></section>`;
+		}).join('');
+	} else {
+		// One shape: a table with each extruder's die numbers side by side
+		const profiles = await listProfiles(db, { shape, limit: 5000 });
+		const makers = (await manufacturers(db)).filter(m => m.dies);
+		const dies = (await db.prepare(`SELECT d.profile_id, d.manufacturer_id, d.die_number FROM dies d JOIN profiles p ON p.id = d.profile_id WHERE p.shape = ? AND p.status = 'public' ORDER BY d.die_number`).bind(shape).all()).results;
+		const byProfile = new Map();
+
+		for (const d of dies) {
+			const key = d.profile_id + ':' + d.manufacturer_id;
+			byProfile.set(key, (byProfile.get(key) || []).concat(d.die_number));
+		}
+
+		const params = SHAPES[shape].params;
+		const rows = profiles.map(p => `<tr>
+  <td class="ms-dietable__fig"><a href="${profileUrl(p)}" aria-label="${e(p.title)}">${drawing(p.shape, p.dims, { compact: true, size: 44 })}</a></td>
+  ${params.map(([k]) => `<td class="ms-num">${f(p.dims[k])}</td>`).join('')}
+  <td class="ms-num">${trim(p.weight.toFixed(3))}</td>
+  ${makers.map(m => `<td class="ms-mono">${(byProfile.get(p.id + ':' + m.id) || []).map(e).join('<br>') || '<span class="ms-muted">—</span>'}</td>`).join('')}
+  <td><a href="${profileUrl(p)}">${e(t('details'))} →</a></td>
+</tr>`).join('');
+
+		content = `<div class="ms-dietable-wrap"><table class="ms-table ms-dietable"><thead><tr><th></th>${params.map(([, label]) => `<th class="ms-num">${e(label)}</th>`).join('')}<th class="ms-num">${e(t('lbft'))}</th>${makers.map(m => `<th>${e(m.name)}</th>`).join('')}<th></th></tr></thead>
+<tbody>${rows || `<tr><td colspan="9">${e(t('no_results'))}</td></tr>`}</tbody></table></div>
+<p class="ms-hint">${e(t('inches_note'))}</p>`;
+	}
 
 	const body = `
 <section class="ms-wrap ms-section">
   <h1>${e(shape ? shapeName(c, shape) : t('nav_catalog'))}</h1>
   <nav class="ms-tabs" aria-label="${e(t('shapes'))}">${tabs}</nav>
-  <div class="ms-cards">${profiles.map(p => card(c, p)).join('') || `<p>${e(t('no_results'))}</p>`}</div>
+  ${content}
   <p class="ms-hint">${e(t('sample_note'))} <a href="/custom${shape ? '?shape=' + shape : ''}">${e(t('nav_custom'))} →</a></p>
 </section>`;
 
@@ -168,7 +205,7 @@ async function profilePage(c, id) {
 	const opts = await options(c.env.DB);
 	const def = SHAPES[p.shape];
 	const dims = def.params.map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
-	const dies = p.dies.length ? `<table class="ms-table"><thead><tr><th>${e(t('mills'))}</th><th>${e(t('die_number'))}</th></tr></thead><tbody>${p.dies.map(d => `<tr><td>${e(d.maker)}</td><td class="ms-mono">${e(d.die_number)}</td></tr>`).join('')}</tbody></table>`
+	const dies = p.dies.length ? `<table class="ms-table"><thead><tr><th>${e(t('mills'))}</th><th>${e(t('die_number'))}</th></tr></thead><tbody>${p.dies.map(d => `<tr><td>${e(d.maker)}</td><td class="ms-mono">${e(d.die_number)}${d.notes ? `<br><small class="ms-muted">${e(d.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`
 		: `<p class="ms-hint">${e(t('matches_none'))}</p>`;
 	const item = JSON.stringify({ profile_id: p.id, shape: p.shape, dims: p.dims, title: p.title });
 

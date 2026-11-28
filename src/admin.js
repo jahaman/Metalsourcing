@@ -3,6 +3,7 @@ import { e, html, redirect, adminPage, logo } from './html.js';
 import { insertProfile, parseProfile } from './db.js';
 import { getProfile, manufacturers, options, matches } from './catalog.js';
 import { profileUrl } from './site.js';
+import { importDies, parseDieList, loadCatalog, catalogVersion } from './import.js';
 
 const COOKIE = 'ms_admin';
 const SESSION_DAYS = 7;
@@ -74,6 +75,8 @@ export async function handle(request, env, url, path) {
 	if ((m = path.match(/^\/admin\/profiles\/(\d+)\/dies$/)) && post) return dieSave(db, request, Number(m[1]));
 	if (path === '/admin/manufacturers') return post ? manufacturerSave(db, request) : manufacturersPage(db, flash);
 	if (path === '/admin/options') return post ? optionSave(db, request) : optionsPage(db, flash);
+	if (path === '/admin/import') return post ? importSave(db, request) : importPage(db, flash);
+	if (path === '/admin/import/catalog' && post) return catalogReload(db);
 
 	return html(adminPage({ title: 'Not found', body: '<h1>Not found</h1>' }), { status: 404 });
 }
@@ -323,6 +326,7 @@ ${rows.map(m => `<tr><td colspan="7"><form method="post" class="ms-row-form"><in
 <input name="website" value="${e(m.website)}" type="url" aria-label="Website" placeholder="https://"><input name="sort" value="${m.sort}" type="number" class="ms-w-s" aria-label="Order">
 <label class="ms-check"><input type="checkbox" name="active" value="1"${m.active ? ' checked' : ''}> active</label><span class="ms-w-s">${m.dies}</span><button class="ms-btn">Save</button></form></td></tr>`).join('')}
 </tbody></table>
+<p><a class="ms-btn ms-btn--primary" href="/admin/import">Import a die list…</a></p>
 <h2>Add an extruder</h2>
 <form method="post" class="ms-inline-form"><input name="name" placeholder="Name" required><input name="province" placeholder="Province" class="ms-w-s"><input name="website" type="url" placeholder="https://"><button class="ms-btn ms-btn--primary">Add</button></form>`;
 
@@ -345,6 +349,60 @@ async function manufacturerSave(db, request) {
 	}
 
 	return redirect('/admin/manufacturers?ok=Saved');
+}
+
+/* ------------------------------------------------------------------ die lists */
+
+const IMPORT_EXAMPLE = `die,shape,a,b,t,notes
+X-1001,angle,2,2,0.125,Square corners
+X-1002,angle,3,2,0.25,
+die,shape,a mm,wall mm
+X-2001,squaretube,25.4,1.65`;
+
+async function importPage(db, flash, result = null, data = {}) {
+	const makers = await manufacturers(db, false);
+	const shapes = Object.entries(SHAPES).map(([k, s]) => `<tr><td class="ms-mono">${k}</td><td>${e(s.name)}</td><td class="ms-mono">${s.params.map(([p, label]) => `${p} <span class="ms-muted">(${e(label.toLowerCase())})</span>`).join(', ')}</td></tr>`).join('');
+
+	const report = result ? `<section class="ms-panel"><h2>Imported</h2>
+<p><b>${result.dies}</b> dies · <b>${result.joined}</b> joined an existing profile · <b>${result.newProfiles}</b> new profiles${result.skipped.length ? ` · <b>${result.skipped.length}</b> skipped` : ''}</p>
+${result.skipped.length ? `<table class="ms-table"><thead><tr><th>Die</th><th>Why</th></tr></thead><tbody>${result.skipped.slice(0, 200).map(s => `<tr><td class="ms-mono">${e(s.die)}</td><td>${e(s.reason)}</td></tr>`).join('')}</tbody></table>` : ''}</section>` : '';
+
+	const body = `<h1>Import a die list</h1>
+<p class="ms-hint">Add an extruder on the <a href="/admin/manufacturers">Extruders</a> page first, then paste its standard dies here (from a spreadsheet: copy the cells, or save as CSV). A die joins an existing profile when every dimension is within 0.002"; otherwise a new profile is created. Importing the same list again does not duplicate dies.</p>
+${report}
+<form method="post" class="ms-panel">
+<label class="ms-field"><span>Extruder</span><select name="maker" required><option value="">Choose…</option>${makers.map(m => `<option value="${m.id}"${String(data.maker) === String(m.id) ? ' selected' : ''}>${e(m.name)} (${m.dies} dies)</option>`).join('')}</select></label>
+<label class="ms-field"><span>Die list — first line names the columns: <span class="ms-mono">die</span>, <span class="ms-mono">shape</span>, the shape's dimensions, <span class="ms-mono">notes</span> (optional). Inches, or write "mm" after a column name. Lines starting with # are ignored.</span>
+<textarea name="list" rows="14" class="ms-mono" placeholder="${e(IMPORT_EXAMPLE)}" required>${e(data.list || '')}</textarea></label>
+<button class="ms-btn ms-btn--primary">Import</button>
+</form>
+<h2>Shapes and their columns</h2>
+<p class="ms-hint">Use one shape per list, or a <span class="ms-mono">shape</span> column with different shapes (all their dimension columns in the header). Angles: a and b are the legs. Channels and I-beams: h is the depth, b the flange width, tf/tw the flange and web thicknesses. Tees: b flange width, h height.</p>
+<table class="ms-table"><thead><tr><th>shape</th><th></th><th>dimension columns</th></tr></thead><tbody>${shapes}</tbody></table>
+<h2>Standard catalogs</h2>
+<form method="post" action="/admin/import/catalog" class="ms-inline-form"><span class="ms-hint">Extrudex, Can Art and Signature standard dies (version ${e(catalogVersion)}) load by themselves after each update. Reload them if dies were deleted by mistake.</span> <button class="ms-btn">Reload standard catalogs</button></form>`;
+
+	return html(adminPage({ title: 'Import dies', active: 'manufacturers', flash, body }));
+}
+
+async function importSave(db, request) {
+	const data = await form(request);
+	const maker = Number(data.maker);
+	const { rows, error } = parseDieList(data.list);
+
+	if (!maker || error) {
+		return importPage(db, error || 'Choose the extruder.', null, data);
+	}
+
+	const result = await importDies(db, rows.map(r => ({ ...r, maker_id: maker })));
+
+	return importPage(db, '', result, { maker });
+}
+
+async function catalogReload(db) {
+	const result = await loadCatalog(db, { force: true });
+
+	return redirect('/admin/manufacturers?ok=' + encodeURIComponent(`Standard catalogs reloaded: ${result.dies} dies, ${result.newProfiles} new profiles`));
 }
 
 /* ------------------------------------------------------------------ options */
