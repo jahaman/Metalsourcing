@@ -1,0 +1,478 @@
+{
+"XC-006": {
+"sheet": "12- Dock",
+"desc": "2\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 0.992
+},
+"XC-007": {
+"sheet": "12- Dock",
+"desc": "3\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.55
+},
+"XC-008": {
+"sheet": "12- Dock",
+"desc": "8\" X 2\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.13,
+"lbft": 2.377
+},
+"XC-020": {
+"sheet": "12- Dock",
+"desc": "2\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.234
+},
+"XC-021": {
+"sheet": "12- Dock",
+"desc": "3.050\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.916
+},
+"XC-022": {
+"sheet": "12- Dock",
+"desc": "6\"X 2.225\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.185,
+"lbft": 2.534
+},
+"XC-025": {
+"sheet": "12- Dock",
+"desc": "5.969\" X 2.219\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.188,
+"lbft": 3.002
+},
+"XC-026": {
+"sheet": "12- Dock",
+"desc": "2.22\" X 9.00\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.188,
+"lbft": 3.895
+},
+"XC-038": {
+"sheet": "12- Dock",
+"desc": "2\" X 1.5\" FLUTTED REC TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.056
+},
+"XC-053": {
+"sheet": "12- Dock",
+"desc": "6\" X 2.219\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.188,
+"lbft": 2.608
+},
+"XTS-43-2-125": {
+"sheet": "12- Dock",
+"desc": "2.7\" SQ. TUBE W/.125\" CORNERS",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.546
+},
+"SDS-002": {
+"sheet": "12- Dock",
+"desc": "3\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.675
+},
+"SDS-005": {
+"sheet": "12- Dock",
+"desc": "2.00\" X 6.750\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.86
+},
+"SDS-007": {
+"sheet": "12- Dock",
+"desc": "2.00\" X 8.00\" FLUTED REC. TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 2.872
+},
+"SDS-010": {
+"sheet": "12- Dock",
+"desc": "2\" FLUTTED SQUARE TUBE",
+"sec": "",
+"wall": 0.125,
+"lbft": 1.044
+},
+"SDS-011": {
+"sheet": "12- Dock",
+"desc": "2\" X 9\" FLUTTED TREAD",
+"sec": "",
+"wall": 0.188,
+"lbft": 3.239
+},
+"XC-028": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SNAP PLATE 2\"",
+"sec": "",
+"wall": 0.047,
+"lbft": 0.175
+},
+"XC-029": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SNAP PLATE 1.795\"",
+"sec": "",
+"wall": 0.075,
+"lbft": 0.251
+},
+"XC-030": {
+"sheet": "13 - Fence & Handrail",
+"desc": "BOTTOM CHANNEL 1.795\" X .895\"",
+"sec": "",
+"wall": 0.075,
+"lbft": 0.36
+},
+"XC-031": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SNAP POST 2\"",
+"sec": "",
+"wall": 0.07,
+"lbft": 0.606
+},
+"XC-032": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SNAP CHANNEL 1.625\" X 1.000\"",
+"sec": "",
+"wall": 0.045,
+"lbft": 0.294
+},
+"XC-033": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET 3/4\" W / SCREW BOSS",
+"sec": "",
+"wall": 0.04,
+"lbft": 0.156
+},
+"XC-034": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET 1\"",
+"sec": "",
+"wall": 0.04,
+"lbft": 0.223
+},
+"XC-035": {
+"sheet": "13 - Fence & Handrail",
+"desc": "TOP CAP 2.500\" X 1.625\"",
+"sec": "",
+"wall": 0.062,
+"lbft": 0.462
+},
+"XC-070": {
+"sheet": "13 - Fence & Handrail",
+"desc": "TOP CAP 3\" ROUND",
+"sec": "",
+"wall": 0.08,
+"lbft": 0.992
+},
+"XC-109": {
+"sheet": "13 - Fence & Handrail",
+"desc": "STRINGER 1.625\" X 1.629\"",
+"sec": "",
+"wall": 0.1,
+"lbft": 0.548
+},
+"XC-144": {
+"sheet": "13 - Fence & Handrail",
+"desc": "ADA HANDRAIL 1.5\"",
+"sec": "",
+"wall": 0.125,
+"lbft": 0.654
+},
+"XC-145": {
+"sheet": "13 - Fence & Handrail",
+"desc": "HOLLOW HANDRAIL 2-5/8\"",
+"sec": "",
+"wall": 0.08,
+"lbft": 0.71
+},
+"XC-149": {
+"sheet": "13 - Fence & Handrail",
+"desc": "COM STRINGER 3/4\"",
+"sec": "",
+"wall": 0.08,
+"lbft": 0.354
+},
+"XC-151": {
+"sheet": "13 - Fence & Handrail",
+"desc": "TOP CAP 2.468\" X 1.219\"",
+"sec": "",
+"wall": 0.051,
+"lbft": 0.32
+},
+"XC-152": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SNAP PLATE 2\"",
+"sec": "",
+"wall": 0.062,
+"lbft": 0.212
+},
+"XC-153": {
+"sheet": "13 - Fence & Handrail",
+"desc": "SOLID DIXIE CAP 2.25\"",
+"sec": "",
+"wall": "SOLID",
+"lbft": 1.181
+},
+"XC-154": {
+"sheet": "13 - Fence & Handrail",
+"desc": "RESIDENTIAL STRINGER 1.0\" X 1.0\"",
+"sec": "",
+"wall": 0.075,
+"lbft": 0.248
+},
+"XC-155": {
+"sheet": "13 - Fence & Handrail",
+"desc": "REGAL STRINGER 1.5\" X 1.01\"",
+"sec": "",
+"wall": 0.08,
+"lbft": 0.358
+},
+"XC-161": {
+"sheet": "13 - Fence & Handrail",
+"desc": "GATE POST STIFFENER 5\"",
+"sec": "",
+"wall": 0.09,
+"lbft": 2.011
+},
+"XC-162": {
+"sheet": "13 - Fence & Handrail",
+"desc": "H-STIFFENER 1.675\" X 1.165\"",
+"sec": "",
+"wall": 0.06,
+"lbft": 0.323
+},
+"XC-163": {
+"sheet": "13 - Fence & Handrail",
+"desc": "MUSHROOM CAP HANDRAIL 2.0\"",
+"sec": "",
+"wall": 0.1,
+"lbft": 0.802
+},
+"XC-164": {
+"sheet": "13 - Fence & Handrail",
+"desc": "RESIDENTIAL HEADER 1.0\" X 1.0\"",
+"sec": "",
+"wall": 0.8,
+"lbft": 0.264
+},
+"XC-165": {
+"sheet": "13 - Fence & Handrail",
+"desc": "3-1/2\" SNAP-IN COVER",
+"sec": "",
+"wall": 0.78,
+"lbft": 0.37
+},
+"XTS-9-043": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET .600\" SQ. W/.040\" CORNERS",
+"sec": "",
+"wall": 0.043,
+"lbft": 0.114
+},
+"XTS-10-045": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET .625\" SQ. W/.045\" CORNERS",
+"sec": "",
+"wall": 0.045,
+"lbft": 0.124
+},
+"XTS-10-050": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET .625\" SQ. W/.016\" CORNERS",
+"sec": "",
+"wall": 0.05,
+"lbft": 0.137
+},
+"XTS-12-050": {
+"sheet": "13 - Fence & Handrail",
+"desc": "PICKET .750\" SQ. W/.016\" CORNERS",
+"sec": "",
+"wall": 0.05,
+"lbft": 0.168
+},
+"XHSP-001": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.06,
+"lbft": 0.542
+},
+"XHSP-002": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.065,
+"lbft": 0.781
+},
+"XHSP-003": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.1,
+"lbft": 0.974
+},
+"XHSP-004": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.1,
+"lbft": 1.096
+},
+"XHSP-005": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.1,
+"lbft": 1.199
+},
+"XHSP-006": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "HEADER",
+"wall": 0.09,
+"lbft": 0.709
+},
+"XFSP-001": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.09,
+"lbft": 0.262
+},
+"XFSP-002": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.095,
+"lbft": 0.434
+},
+"XFSP-003": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.09,
+"lbft": 0.542
+},
+"XFSP-004": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.09,
+"lbft": 0.65
+},
+"XFSP-005": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.094,
+"lbft": 0.46
+},
+"XFSP-006": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "TRACK",
+"wall": 0.095,
+"lbft": 0.521
+},
+"RIC-1211A (70mm)": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "ROLL-UP TUBE",
+"wall": 0.22,
+"lbft": 2.038
+},
+"XRS-39-070 (60mm)": {
+"sheet": "14 - Shutter",
+"desc": "",
+"sec": "ROLL-UP TUBE",
+"wall": 0.07,
+"lbft": 0.664
+},
+"XTS-16-100": {
+"sheet": "15 - Awning",
+"desc": "SQ. TUBE 1\" X 1\" W/ .100 RAD. CORNERS",
+"sec": "",
+"wall": 0.1,
+"lbft": 0.421
+},
+"XAWN-001": {
+"sheet": "15 - Awning",
+"desc": "STAPLE GROOVE 1\" X 1\" W/1\" FLANGE",
+"sec": "",
+"wall": 0.1,
+"lbft": 0.479
+},
+"XAWN-002": {
+"sheet": "15 - Awning",
+"desc": "STAPLE GROOVE 1\" X 1\"",
+"sec": "",
+"wall": 0.1,
+"lbft": 0.419
+},
+"XAWN-006": {
+"sheet": "15 - Awning",
+"desc": "AIRFOIL BLADE 1.50\" X 6.00\"",
+"sec": "",
+"wall": 0.082,
+"lbft": 1.352
+},
+"XAWN-008": {
+"sheet": "15 - Awning",
+"desc": "DIVIDER BAR 1.5\" X 2.75\"",
+"sec": "",
+"wall": 0.125,
+"lbft": 0.81
+},
+"XAWN-009": {
+"sheet": "15 - Awning",
+"desc": "STAPLE GROOVE 1\" X 1\" w/.062\" wall",
+"sec": "",
+"wall": 0.062,
+"lbft": 0.341
+},
+"XAWN-010": {
+"sheet": "15 - Awning",
+"desc": "Z BLADE 5.5\"",
+"sec": "",
+"wall": 0.095,
+"lbft": 0.864
+},
+"ASC-001": {
+"sheet": "16 - Signs",
+"desc": "7\" Fixed Retainer Sign Frame",
+"sec": "",
+"wall": 0.078,
+"lbft": 1.436
+},
+"ASC-002": {
+"sheet": "16 - Signs",
+"desc": "7\" Sign Frame Without Retainer",
+"sec": "",
+"wall": 0.078,
+"lbft": 0.972
+},
+"CBF-001": {
+"sheet": "17 - Window - Door",
+"desc": "Frame Extrusion",
+"sec": "",
+"wall": 0.045,
+"lbft": 0.306
+},
+"CBF-002": {
+"sheet": "17 - Window - Door",
+"desc": "Frame Extrusion Without Felt Groove",
+"sec": "",
+"wall": 0.045,
+"lbft": 0.299
+}
+}
