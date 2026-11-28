@@ -10,6 +10,7 @@ Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare dep
 |---|---|
 | `src/index.js` | Router, language (EN/FR), error handling |
 | `src/site.js` | Public pages: home, catalog, search, profile, custom builder, request list |
+| `src/resources.js` | /resources: choosing alloy and temper (strength, forming, machining, welding, finishing, corrosion, design) |
 | `src/api.js` | `/api/match`, `/api/profiles` (customer-drawn profiles, saved as *pending*), `/api/requests` |
 | `src/admin.js` | `/admin`: requests, profiles and dies, extruders, options |
 | `src/db.js` | Tables (created on first request), extruders and options for an empty database |
@@ -33,6 +34,8 @@ Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare dep
 The D1 database `metalsourcing` is created on the first deploy. The tables and sample data are created on the first page view.
 
 ## Data
+
+- **Extruder names and die numbers are admin only.** The public site shows sizes, weights and how many extruders run each profile. Admin → Profiles: pick a shape or search a die number to get each extruder's dies side by side. A request in the admin lists the dies of every line.
 
 - `data/catalog.json` holds the standard dies of three extruders, grouped into profiles. One profile (shape and size) lists every extruder's die for it:
   - Extrudex: 405 dies, from their PDF catalog.

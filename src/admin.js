@@ -1,8 +1,9 @@
 import { SHAPES, drawing, f, trim, normalize, dimKey, weightPerFoot, title as shapeTitle } from '../public/shapes.js';
 import { e, html, redirect, adminPage, logo } from './html.js';
 import { insertProfile, parseProfile } from './db.js';
-import { getProfile, manufacturers, options, matches } from './catalog.js';
-import { profileUrl } from './site.js';
+import { getProfile, manufacturers, options, matches, search, listProfiles } from './catalog.js';
+import { profileUrl, dieTable } from './site.js';
+import { translator } from './i18n.js';
 import { importDies, parseDieList, loadCatalog, catalogVersion } from './import.js';
 
 const COOKIE = 'ms_admin';
@@ -157,11 +158,16 @@ async function requestView(db, id, flash) {
 
 	const items = (await db.prepare(`SELECT i.*, p.status AS profile_status FROM request_items i LEFT JOIN profiles p ON p.id = i.profile_id WHERE i.request_id = ? ORDER BY i.id`).bind(id).all()).results;
 
+	// Each line's dies, so the request can go straight to the mills
+	const ids = items.map(i => i.profile_id).filter(Boolean);
+	const dieRows = ids.length ? (await db.prepare(`SELECT d.profile_id, d.die_number, m.name AS maker FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id WHERE d.profile_id IN (${ids.map(() => '?').join(',')}) ORDER BY m.sort, d.die_number`).bind(...ids).all()).results : [];
+
 	const rows = items.map(i => {
 		const dims = JSON.parse(i.dims);
+		const dies = dieRows.filter(d => d.profile_id === i.profile_id).map(d => `${e(d.maker)} <span class="ms-mono">${e(d.die_number)}</span>`).join('<br>') || '<span class="ms-muted">no die — new profile</span>';
 		const link = i.profile_id ? `<a href="/admin/profiles/${i.profile_id}">${e(i.title)}</a>${i.profile_status === 'pending' ? ' <span class="ms-badge ms-badge--warn">pending</span>' : ''}` : `${e(i.title)} <span class="ms-badge">custom</span>`;
 
-		return `<tr><td class="ms-fig-cell">${drawing(i.shape, dims, { compact: true, size: 48 })}</td><td>${link}<br><small class="ms-mono">${SHAPES[i.shape].params.map(([k, l]) => `${l}: ${f(dims[k])}`).join(' · ')}</small></td><td>${e(i.alloy)}</td><td>${e(i.finish)}</td><td>${e(i.length)}</td><td>${i.quantity}</td><td>${e(i.note)}</td></tr>`;
+		return `<tr><td class="ms-fig-cell">${drawing(i.shape, dims, { compact: true, size: 48 })}</td><td>${link}<br><small class="ms-mono">${SHAPES[i.shape].params.map(([k, l]) => `${l}: ${f(dims[k])}`).join(' · ')}</small></td><td><small>${dies}</small></td><td>${e(i.alloy)}</td><td>${e(i.finish)}</td><td>${e(i.length)}</td><td>${i.quantity}</td><td>${e(i.note)}</td></tr>`;
 	}).join('');
 
 	const body = `<nav class="ms-crumbs"><a href="/admin/requests">Requests</a></nav>
@@ -180,7 +186,7 @@ async function requestView(db, id, flash) {
   </form>
 </div>
 <h2>Items</h2>
-<table class="ms-table ms-table--admin"><thead><tr><th></th><th>Profile</th><th>Alloy</th><th>Finish</th><th>Length</th><th>Qty</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>`;
+<table class="ms-table ms-table--admin"><thead><tr><th></th><th>Profile</th><th>Dies</th><th>Alloy</th><th>Finish</th><th>Length</th><th>Qty</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>`;
 
 	return html(adminPage({ title: 'Request ' + r.ref, active: 'requests', flash, body }));
 }
@@ -208,12 +214,32 @@ async function profilesList(db, url, flash) {
 	const rows = (await db.prepare(`SELECT p.*, (SELECT GROUP_CONCAT(m.name || ' ' || d.die_number, ', ') FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id WHERE d.profile_id = p.id) AS die_list
 		FROM profiles p ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.status = 'pending' DESC, p.shape, p.weight LIMIT 500`).bind(...args).all()).results.map(parseProfile);
 
-	const filters = `<form class="ms-filters"><select name="status" onchange="this.form.submit()"><option value="">All statuses</option>${['public', 'pending', 'rejected'].map(s => `<option${s === status ? ' selected' : ''}>${s}</option>`).join('')}</select>
+	const q = (url.searchParams.get('q') || '').trim().slice(0, 120);
+	const filters = `<form class="ms-filters"><input type="search" name="q" value="${e(q)}" placeholder="Die number or size, e.g. ES05468, 2 x 2 x 1/4 angle"><select name="status" onchange="this.form.submit()"><option value="">All statuses</option>${['public', 'pending', 'rejected'].map(s => `<option${s === status ? ' selected' : ''}>${s}</option>`).join('')}</select>
 <select name="shape" onchange="this.form.submit()"><option value="">All shapes</option>${Object.entries(SHAPES).map(([k, d]) => `<option value="${k}"${k === shape ? ' selected' : ''}>${d.name}</option>`).join('')}</select>
 <a class="ms-btn ms-btn--primary" href="/admin/profiles/new">Add profile</a></form>`;
 
 	const table = `<table class="ms-table ms-table--admin"><thead><tr><th></th><th>Profile</th><th>lb/ft</th><th>Dies</th><th>Source</th><th>Status</th></tr></thead><tbody>${rows.map(p => `<tr>
 <td class="ms-fig-cell">${drawing(p.shape, p.dims, { compact: true, size: 40 })}</td><td><a href="/admin/profiles/${p.id}">${e(p.title)}</a></td><td>${trim(p.weight.toFixed(3))}</td><td><small>${e(p.die_list || '—')}</small></td><td>${e(p.source)}</td><td><span class="ms-status ms-status--${e(p.status)}">${e(p.status)}</span></td></tr>`).join('')}</tbody></table>`;
+
+	// A search, or one shape: the die table with each extruder's die numbers side by side
+	if (q || (shape && !status)) {
+		const found = q ? (await search(db, q, { dies: true })).results : await listProfiles(db, { shape, limit: 5000 });
+		const makers = (await manufacturers(db, false)).filter(m => m.dies);
+		const ids = found.map(p => p.id);
+		const dies = new Map();
+
+		for (const part of [...Array(Math.ceil(ids.length / 90)).keys()].map(i => ids.slice(i * 90, i * 90 + 90))) {
+			const list = (await db.prepare(`SELECT profile_id, manufacturer_id, die_number FROM dies WHERE profile_id IN (${part.map(() => '?').join(',')}) ORDER BY die_number`).bind(...part).all()).results;
+			for (const d of list) dies.set(d.profile_id + ':' + d.manufacturer_id, (dies.get(d.profile_id + ':' + d.manufacturer_id) || []).concat(d.die_number));
+		}
+
+		const c = { t: translator('en'), lang: 'en' };
+		const groups = [...new Set(found.map(p => p.shape))].map(k => `<h2>${e(SHAPES[k].name)} <small>${found.filter(p => p.shape === k).length}</small></h2>`
+			+ dieTable(c, k, found.filter(p => p.shape === k), { makers, dies, href: p => `/admin/profiles/${p.id}` })).join('');
+
+		return html(adminPage({ title: 'Profiles', active: 'profiles', flash, body: `<h1>Profiles</h1>${filters}${groups || '<p>No match.</p>'}` }));
+	}
 
 	return html(adminPage({ title: 'Profiles', active: 'profiles', flash, body: `<h1>Profiles <small>${rows.length}</small></h1>${filters}${table}` }));
 }

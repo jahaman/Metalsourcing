@@ -112,11 +112,11 @@ export function parseQuery(q) {
 	return { shape, numbers };
 }
 
-export async function search(db, q) {
+export async function search(db, q, { dies = false } = {}) {
 	// A die number ("ES05468", "SA-00047", "C-018114"): the profiles that die belongs to
 	const die = String(q || '').trim().toUpperCase().replace(/\s+/g, '');
 
-	if (/^[A-Z]{1,4}-?[0-9][0-9A-Z-]{2,}$/.test(die)) {
+	if (dies && /^[A-Z]{1,4}-?[0-9][0-9A-Z-]{2,}$/.test(die)) {
 		const ids = (await db.prepare(`SELECT DISTINCT profile_id FROM dies WHERE REPLACE(UPPER(die_number), '-', '') LIKE ?`).bind(die.replace(/-/g, '') + '%').all()).results.map(r => r.profile_id);
 
 		if (ids.length) {

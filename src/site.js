@@ -1,5 +1,6 @@
 import { SHAPES, drawing, f, trim } from '../public/shapes.js';
 import { e, html, page } from './html.js';
+import { resourcesPage } from './resources.js';
 import { shapeCounts, listProfiles, getProfile, options, manufacturers, search } from './catalog.js';
 
 const DEFAULT_DIMS = {
@@ -21,6 +22,7 @@ export async function handle(request, c) {
 	if (path === '/search') return searchPage(c);
 	if (path === '/custom') return custom(c);
 	if (path === '/request') return requestPage(c);
+	if (path === '/resources') return resourcesPage(c);
 
 	const m = path.match(/^\/p\/(\d+)(?:-[\w-]*)?$/);
 
@@ -54,12 +56,33 @@ function card(c, p) {
 </a>`;
 }
 
+/**
+ * Sizes of one shape as a table. Public: dimensions, weight and how many extruders run it.
+ * With makers and dies (admin): each extruder's die numbers in its own column.
+ */
+export function dieTable(c, shape, profiles, admin = null) {
+	const t = c.t;
+	const params = SHAPES[shape].params.concat((SHAPES[shape].radii || []).filter(([k]) => profiles.some(p => p.dims[k] > 0)));
+	const link = p => admin ? admin.href(p) : profileUrl(p);
+	const rows = profiles.map(p => `<tr>
+  <td class="ms-dietable__fig"><a href="${link(p)}" aria-label="${e(p.title)}">${drawing(p.shape, p.dims, { compact: true, size: 44 })}</a></td>
+  ${params.map(([k]) => `<td class="ms-num">${p.dims[k] > 0 ? f(p.dims[k]) : '<span class="ms-muted">—</span>'}</td>`).join('')}
+  <td class="ms-num">${trim(p.weight.toFixed(3))}</td>
+  ${admin ? admin.makers.map(m => `<td class="ms-mono">${(admin.dies.get(p.id + ':' + m.id) || []).map(e).join('<br>') || '<span class="ms-muted">—</span>'}</td>`).join('') : `<td class="ms-num">${p.mills || 0}</td>`}
+  <td><a href="${link(p)}">${e(admin ? 'Edit' : t('details'))} →</a></td>
+</tr>`).join('');
+	const heads = admin ? admin.makers.map(m => `<th>${e(m.name)}</th>`).join('') : `<th class="ms-num">${e(t('mills'))}</th>`;
+
+	return `<div class="ms-dietable-wrap"><table class="ms-table ms-dietable"><thead><tr><th></th>${params.map(([, label]) => `<th class="ms-num">${e(label)}</th>`).join('')}<th class="ms-num">${e(t('lbft'))}</th>${heads}<th></th></tr></thead>
+<tbody>${rows || `<tr><td colspan="9">${e(t('no_results'))}</td></tr>`}</tbody></table></div>`;
+}
+
 /* ------------------------------------------------------------------ home */
 
 async function home(c) {
 	const { t } = c;
 	const counts = await shapeCounts(c.env.DB);
-	const mills = await manufacturers(c.env.DB);
+	const mills = (await manufacturers(c.env.DB)).filter(m => m.dies);
 
 	const shapes = Object.keys(SHAPES).map(key => `<a class="ms-shape" href="/catalog?shape=${key}">
     <span class="ms-shape__icon">${shapeIcon(key)}</span>
@@ -92,7 +115,7 @@ async function home(c) {
     <div><h2>${e(t('stock_title'))}</h2><p>${e(t('stock_lead'))}</p></div>
     <a class="ms-btn ms-btn--primary" href="https://www.alustock.ca/" rel="noopener">${e(t('stock_cta'))}</a>
   </div>
-  <p class="ms-mills"><span>${e(t('mills'))}:</span> ${mills.map(m => `<b>${e(m.name)}</b>`).join(' · ')}</p>
+  <p class="ms-mills">${e(t('mills_count', mills.length, mills.reduce((n, m) => n + m.dies, 0).toLocaleString(c.lang === 'fr' ? 'fr-CA' : 'en-CA')))} <a href="/resources">${e(t('nav_resources'))} →</a></p>
 </section>`;
 
 	return html(page({ ...c, title: '', body }));
@@ -121,30 +144,9 @@ async function catalog(c) {
 <p><a class="ms-btn" href="/catalog?shape=${k}">${e(t('see_all', counts[k]))}</a></p></section>`;
 		}).join('');
 	} else {
-		// One shape: a table with each extruder's die numbers side by side
+		// One shape: a table of sizes (extruder names and die numbers are shown in the admin only)
 		const profiles = await listProfiles(db, { shape, limit: 5000 });
-		const makers = (await manufacturers(db)).filter(m => m.dies);
-		const dies = (await db.prepare(`SELECT d.profile_id, d.manufacturer_id, d.die_number FROM dies d JOIN profiles p ON p.id = d.profile_id WHERE p.shape = ? AND p.status = 'public' ORDER BY d.die_number`).bind(shape).all()).results;
-		const byProfile = new Map();
-
-		for (const d of dies) {
-			const key = d.profile_id + ':' + d.manufacturer_id;
-			byProfile.set(key, (byProfile.get(key) || []).concat(d.die_number));
-		}
-
-		// Corner radius columns only when some profile of this shape has one
-		const params = SHAPES[shape].params.concat((SHAPES[shape].radii || []).filter(([k]) => profiles.some(p => p.dims[k] > 0)));
-		const rows = profiles.map(p => `<tr>
-  <td class="ms-dietable__fig"><a href="${profileUrl(p)}" aria-label="${e(p.title)}">${drawing(p.shape, p.dims, { compact: true, size: 44 })}</a></td>
-  ${params.map(([k]) => `<td class="ms-num">${p.dims[k] > 0 ? f(p.dims[k]) : '<span class="ms-muted">—</span>'}</td>`).join('')}
-  <td class="ms-num">${trim(p.weight.toFixed(3))}</td>
-  ${makers.map(m => `<td class="ms-mono">${(byProfile.get(p.id + ':' + m.id) || []).map(e).join('<br>') || '<span class="ms-muted">—</span>'}</td>`).join('')}
-  <td><a href="${profileUrl(p)}">${e(t('details'))} →</a></td>
-</tr>`).join('');
-
-		content = `<div class="ms-dietable-wrap"><table class="ms-table ms-dietable"><thead><tr><th></th>${params.map(([, label]) => `<th class="ms-num">${e(label)}</th>`).join('')}<th class="ms-num">${e(t('lbft'))}</th>${makers.map(m => `<th>${e(m.name)}</th>`).join('')}<th></th></tr></thead>
-<tbody>${rows || `<tr><td colspan="9">${e(t('no_results'))}</td></tr>`}</tbody></table></div>
-<p class="ms-hint">${e(t('inches_note'))}</p>`;
+		content = dieTable(c, shape, profiles) + `<p class="ms-hint">${e(t('inches_note'))}</p>`;
 	}
 
 	const body = `
@@ -186,6 +188,7 @@ export function specForm(c, opts, profileJson) {
 	return `<form class="ms-spec" data-add-request='${e(profileJson)}'>
   <h2>${e(t('configure'))}</h2>
   ${optionSelect('alloy', t('alloy'), opts.alloy)}
+  <p class="ms-hint ms-hint--tight"><a href="/resources#pick" target="_blank">${e(t('which_alloy'))}</a></p>
   ${optionSelect('finish', t('finish'), opts.finish)}
   ${optionSelect('length', t('length'), opts.length)}
   <label class="ms-field"><span>${e(t('quantity'))}</span><input type="number" name="quantity" value="1" min="1" max="100000" required></label>
@@ -206,7 +209,10 @@ async function profilePage(c, id) {
 	const opts = await options(c.env.DB);
 	const def = SHAPES[p.shape];
 	const dims = def.params.concat((def.radii || []).filter(([k]) => p.dims[k] > 0)).map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
-	const dies = p.dies.length ? `<table class="ms-table"><thead><tr><th>${e(t('mills'))}</th><th>${e(t('die_number'))}</th></tr></thead><tbody>${p.dies.map(d => `<tr><td>${e(d.maker)}</td><td class="ms-mono">${e(d.die_number)}${d.notes ? `<br><small class="ms-muted">${e(d.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`
+	// Extruder names and die numbers stay in the admin; customers see how many mills run it
+	const mills = new Set(p.dies.map(d => d.manufacturer_id)).size;
+	const styles = [...new Set(p.dies.map(d => d.notes).filter(Boolean))];
+	const dies = mills ? `<p class="ms-avail"><b>${e(mills === 1 ? t('available_from_1') : t('available_from', mills))}</b><br><span class="ms-hint">${e(t('standard_die'))}</span></p>${styles.length ? `<p class="ms-hint">${styles.map(e).join(' · ')}</p>` : ''}`
 		: `<p class="ms-hint">${e(t('matches_none'))}</p>`;
 	const item = JSON.stringify({ profile_id: p.id, shape: p.shape, dims: p.dims, title: p.title });
 
@@ -221,7 +227,7 @@ async function profilePage(c, id) {
       <p class="ms-weight"><span>${e(t('weight'))}</span> <b>${trim(p.weight.toFixed(3))}</b> ${e(t('lbft'))} <small>(${trim((p.weight * 1.48816).toFixed(3))} kg/m)</small></p>
       <h2>${e(t('dimensions'))}</h2>
       <table class="ms-table ms-table--dims"><tbody>${dims}</tbody></table>
-      <h2>${e(t('dies'))}</h2>
+      <h2>${e(t('availability'))}</h2>
       ${dies}
       ${p.alustock_url ? `<p><a class="ms-btn ms-btn--stock" href="${e(p.alustock_url)}" rel="noopener">${e(t('buy_stock'))}</a></p>` : ''}
     </div>
@@ -229,7 +235,7 @@ async function profilePage(c, id) {
   </div>
 </section>`;
 
-	return html(page({ ...c, title: p.title, description: `${p.title} — ${p.dies.length} ${t('dies').toLowerCase()}`, body, active: 'catalog' }));
+	return html(page({ ...c, title: p.title, description: `${p.title} — ${mills === 1 ? t('available_from_1') : t('available_from', mills)}`, body, active: 'catalog' }));
 }
 
 /* ------------------------------------------------------------------ custom builder */
