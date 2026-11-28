@@ -376,3 +376,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 	.ms-nav a { padding: 8px 8px; font-size: .92rem; }
 	.ms-logo small { white-space: nowrap; }
 }
+
+/* Packing requirements on the request page: one card per bundle type */
+.ms-packing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.ms-pack { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; font-size: .86rem; transition: border-color .15s, box-shadow .15s; }
+.ms-pack:hover { border-color: var(--steel); }
+.ms-pack input { position: absolute; opacity: 0; pointer-events: none; }
+.ms-pack img { width: 100%; height: auto; aspect-ratio: 180 / 112; border-radius: 4px; filter: grayscale(1); }
+.ms-pack b { color: var(--ink); }
+.ms-pack small { color: var(--steel); font-size: .76rem; line-height: 1.35; }
+.ms-pack:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.ms-pack:has(input:checked)::after { content: "✓"; position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: .75rem; display: grid; place-items: center; }
+.ms-pack:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ms-packing__extras { flex-direction: row; flex-wrap: wrap; gap: 6px 18px; }
+.ms-packing__extras legend { width: 100%; }
+.ms-pack-thumb { vertical-align: middle; border: 1px solid #ddd; border-radius: 3px; margin-right: 6px; }

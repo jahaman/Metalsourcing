@@ -299,11 +299,12 @@ if (requestPage) {
 		const data = new FormData(form);
 		const payload = {};
 
-		for (const key of ['company', 'name', 'email', 'phone', 'country', 'region', 'city', 'industry', 'annual_spend', 'origin', 'message', 'website', 'lang']) {
+		for (const key of ['company', 'name', 'email', 'phone', 'country', 'region', 'city', 'industry', 'annual_spend', 'origin', 'packing', 'packing_notes', 'message', 'website', 'lang']) {
 			payload[key] = (data.get(key) || '').toString();
 		}
 
 		payload.certs = data.getAll('certs');
+		payload.packing_extras = data.getAll('packing_extras');
 		payload.nda = data.get('nda') ? 1 : 0;
 		payload.items = load().filter(i => SHAPES[i.shape]).map(i => ({ ...i, kind: 'profile' }));
 
