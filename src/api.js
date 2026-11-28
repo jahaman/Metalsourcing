@@ -3,6 +3,7 @@ import { insertProfile } from './db.js';
 import { matches } from './catalog.js';
 import { json } from './html.js';
 import { notifyRequest } from './mail.js';
+import { saveFile, allowed, MAX_FILE, MAX_FILES } from './files.js';
 
 export async function handle(request, env, url, path, ctx) {
 	if (path === '/api/match' && request.method === 'GET') {
@@ -27,7 +28,7 @@ function readDims(shape, source) {
 
 	const raw = {};
 
-	for (const [k] of SHAPES[shape].params) {
+	for (const [k] of SHAPES[shape].params.concat(SHAPES[shape].radii || [])) {
 		raw[k] = source[k];
 	}
 
@@ -83,9 +84,35 @@ async function createProfile(request, env) {
 
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 
-// POST /api/requests {name, company, email, phone, city, message, lang, items: [...]}
+export const UNITS = ['pcs', 'lb', 'kg', 'ft', 'm'];
+export const PRODUCTS = ['sheet', 'plate', 'coil', 'bar', 'tube', 'shapes', 'fabrication', 'finishing', 'other'];
+export const ORIGINS = ['domestic', 'any', 'offshore'];
+export const SPEND = ['lt50k', '50k-250k', '250k-1m', '1m-5m', 'gt5m'];
+export const CERTS = ['mtr', 'coc', 'ppap', 'iso', 'dfars', 'reach'];
+
+const pick = (value, list, fallback = '') => list.includes(value) ? value : fallback;
+const date = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '';
+const amount = value => { const n = Number(String(value ?? '').replace(/[, ]/g, '')); return n > 0 ? Math.min(n, 1e9) : 0; };
+
+/**
+ * POST /api/requests — multipart: "payload" (JSON: contact fields + items) and files named
+ * "file_<line index>" for the drawing lines. Plain JSON is accepted too (no files).
+ * Items: { kind: 'profile' | 'drawing' | 'product', ... } — see readItem.
+ */
 async function createRequest(request, env, ctx) {
-	const data = await body(request);
+	let data = {};
+	let form = null;
+
+	if ((request.headers.get('content-type') || '').includes('multipart/form-data')) {
+		try {
+			form = await request.formData();
+			data = JSON.parse(form.get('payload') || '{}');
+		} catch {
+			return json({ error: 'upload' }, 400);
+		}
+	} else {
+		data = await body(request);
+	}
 
 	if (data.website) {
 		return json({ error: 'rejected' }, 400);
@@ -97,58 +124,118 @@ async function createRequest(request, env, ctx) {
 		email: clean(data.email, 160).toLowerCase(),
 		phone: clean(data.phone, 40),
 		city: clean(data.city, 120),
-		message: clean(data.message, 2000),
+		region: clean(data.region, 60),
+		country: clean(data.country, 60),
+		industry: clean(data.industry, 80),
+		origin: pick(data.origin, ORIGINS, 'any'),
+		certs: (Array.isArray(data.certs) ? data.certs : []).filter(c => CERTS.includes(c)).join(','),
+		annual_spend: pick(data.annual_spend, SPEND),
+		nda: data.nda ? 1 : 0,
+		message: clean(data.message, 3000),
 		lang: data.lang === 'fr' ? 'fr' : 'en'
 	};
 
-	if (!contact.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.email)) {
+	if (!contact.name || !contact.company || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.email)) {
 		return json({ error: 'contact' }, 400);
 	}
 
+	const lines = Array.isArray(data.items) ? data.items.slice(0, 60) : [];
 	const items = [];
 
-	for (const raw of Array.isArray(data.items) ? data.items.slice(0, 50) : []) {
-		const dims = readDims(raw.shape, raw.dims || {});
+	for (const [index, raw] of lines.entries()) {
+		const item = await readItem(env, raw);
 
-		if (!dims) {
-			continue;
+		if (item) {
+			items.push({ ...item, index });
 		}
-
-		let profileId = Number(raw.profile_id) || null;
-
-		if (profileId) {
-			const row = await env.DB.prepare(`SELECT id FROM profiles WHERE id = ? AND dim_key = ?`).bind(profileId, dimKey(raw.shape, dims)).first();
-			profileId = row ? row.id : null;
-		}
-
-		items.push({
-			profile_id: profileId,
-			title: SHAPES[raw.shape].title(dims),
-			shape: raw.shape,
-			dims,
-			alloy: clean(raw.alloy, 60),
-			finish: clean(raw.finish, 80),
-			length: clean(raw.length, 40),
-			quantity: Math.max(1, Math.min(100000, parseInt(raw.quantity, 10) || 1)),
-			note: clean(raw.note, 200)
-		});
 	}
 
 	if (!items.length) {
 		return json({ error: 'items' }, 400);
 	}
 
+	// Files: checked before anything is saved
+	const uploads = [];
+
+	if (form) {
+		for (const item of items) {
+			for (const file of form.getAll('file_' + item.index)) {
+				if (typeof file === 'string' || !file.size) continue;
+				if (!allowed(file.name)) return json({ error: 'filetype', file: file.name }, 400);
+				if (file.size > MAX_FILE) return json({ error: 'filesize', file: file.name }, 400);
+				uploads.push({ item, file });
+			}
+		}
+
+		if (uploads.length > MAX_FILES) {
+			return json({ error: 'filecount' }, 400);
+		}
+	}
+
 	const ref = 'MS-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase();
 
-	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, message, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.message, contact.lang).first();
+	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, region, country, industry, origin, certs, annual_spend, nda, message, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.message, contact.lang).first();
 
-	await env.DB.batch(items.map(i => env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, title, shape, dims, alloy, finish, length, quantity, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-		.bind(row.id, i.profile_id, i.title, i.shape, JSON.stringify(i.dims), i.alloy, i.finish, i.length, i.quantity, i.note)));
+	for (const i of items) {
+		const saved = await env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, kind, title, part, product, shape, dims, alloy, finish, length, quantity, qty_unit, annual_usage, annual_unit, required_by, note)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+			.bind(row.id, i.profile_id, i.kind, i.title, i.part, i.product, i.shape, JSON.stringify(i.dims), i.alloy, i.finish, i.length, i.quantity, i.qty_unit, i.annual_usage, i.annual_unit, i.required_by, i.note).first();
+		i.id = saved.id;
+	}
 
-	ctx.waitUntil(notifyRequest(env, { id: row.id, ref, ...contact }, items, new URL(request.url).origin).catch(error => console.error('mail', error)));
+	const files = [];
 
-	return json({ ref });
+	for (const { item, file } of uploads) {
+		files.push({ ...(await saveFile(env, { requestId: row.id, itemId: item.id, file })), item: item.title });
+	}
+
+	ctx.waitUntil(notifyRequest(env, { id: row.id, ref, ...contact }, items, files, new URL(request.url).origin).catch(error => console.error('mail', error)));
+
+	return json({ ref, files: files.length });
+}
+
+async function readItem(env, raw) {
+	const kind = pick(raw.kind, ['profile', 'drawing', 'product'], 'profile');
+	const common = {
+		kind,
+		alloy: clean(raw.alloy, 60),
+		finish: clean(raw.finish, 80),
+		length: clean(raw.length, 40),
+		quantity: Math.max(1, Math.round(amount(raw.quantity)) || 1),
+		qty_unit: pick(raw.qty_unit, UNITS, 'pcs'),
+		annual_usage: amount(raw.annual_usage) ? String(amount(raw.annual_usage)) : '',
+		annual_unit: pick(raw.annual_unit, UNITS, 'lb'),
+		required_by: date(raw.required_by),
+		note: clean(raw.note, 500),
+		profile_id: null, part: '', product: '', shape: '', dims: {}
+	};
+
+	if (kind === 'drawing') {
+		const part = clean(raw.part, 120);
+		return part ? { ...common, part, title: part } : null;
+	}
+
+	if (kind === 'product') {
+		const product = pick(raw.product, PRODUCTS, 'other');
+		const part = clean(raw.part, 300);
+		return part ? { ...common, product, part, title: part } : null;
+	}
+
+	const dims = readDims(raw.shape, raw.dims || {});
+
+	if (!dims) {
+		return null;
+	}
+
+	let profileId = Number(raw.profile_id) || null;
+
+	if (profileId) {
+		const found = await env.DB.prepare(`SELECT id FROM profiles WHERE id = ? AND shape = ?`).bind(profileId, raw.shape).first();
+		profileId = found ? found.id : null;
+	}
+
+	return { ...common, profile_id: profileId, shape: raw.shape, dims, title: SHAPES[raw.shape].title(dims) };
 }
 
 export { f };

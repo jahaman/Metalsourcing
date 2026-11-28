@@ -29,15 +29,20 @@ updateCount();
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function specOf(form) {
+function specOf(form, prefix = '') {
 	const data = new FormData(form);
+	const get = k => (data.get(prefix + k) || '').toString();
 
 	return {
-		alloy: data.get('alloy') || '',
-		finish: data.get('finish') || '',
-		length: data.get('length') || '',
-		quantity: Math.max(1, parseInt(data.get('quantity'), 10) || 1),
-		note: (data.get('note') || '').toString().slice(0, 200)
+		alloy: get('alloy'),
+		finish: get('finish'),
+		length: get('length'),
+		quantity: Math.max(1, Number(get('quantity')) || 1),
+		qty_unit: get('qty_unit') || 'pcs',
+		annual_usage: get('annual_usage'),
+		annual_unit: get('annual_unit') || 'lb',
+		required_by: get('required_by'),
+		note: get('note').slice(0, 500)
 	};
 }
 
@@ -176,15 +181,20 @@ if (requestPage) {
 	const list = requestPage.querySelector('[data-request-items]');
 	const form = requestPage.querySelector('[data-request-form]');
 	const errorBox = requestPage.querySelector('[data-request-error]');
+	const units = u => text.units[u] || u;
+	let serial = 0;
 
+	// Catalog profiles and drawn shapes saved in this browser
 	function render() {
 		const items = load().filter(i => SHAPES[i.shape]);
 
-		form.hidden = !items.length;
 		list.innerHTML = items.length ? items.map(i => `<article class="ms-item">
 			<span class="ms-item__fig">${drawing(i.shape, i.dims, { compact: true, size: 72 })}</span>
-			<div class="ms-item__body"><strong>${i.profile_id ? `<a href="/p/${i.profile_id}">${esc(i.title)}</a>` : esc(i.title)}</strong>
-			<dl><dt>${esc(text.alloy)}</dt><dd>${esc(i.alloy)}</dd><dt>${esc(text.finish)}</dt><dd>${esc(i.finish)}</dd><dt>${esc(text.length)}</dt><dd>${esc(i.length)}</dd><dt>${esc(text.quantity)}</dt><dd>${i.quantity}</dd></dl>
+			<div class="ms-item__body"><strong>${i.profile_id && !i.custom ? `<a href="/p/${i.profile_id}">${esc(i.title)}</a>` : esc(i.title)}</strong>
+			<dl><dt>${esc(text.order_qty)}</dt><dd>${esc(i.quantity)} ${esc(units(i.qty_unit || 'pcs'))}</dd>
+			${i.annual_usage ? `<dt>${esc(text.annual_usage)}</dt><dd>${esc(i.annual_usage)} ${esc(units(i.annual_unit))}</dd>` : ''}
+			${i.required_by ? `<dt>${esc(text.required_by)}</dt><dd>${esc(i.required_by)}</dd>` : ''}
+			<dt>${esc(text.alloy)}</dt><dd>${esc(i.alloy)}</dd><dt>${esc(text.finish)}</dt><dd>${esc(i.finish)}</dd><dt>${esc(text.length)}</dt><dd>${esc(i.length)}</dd></dl>
 			${i.note ? `<p class="ms-hint">${esc(i.note)}</p>` : ''}</div>
 			<button type="button" class="ms-link ms-link--danger" data-remove="${i.id}">${esc(text.remove)}</button></article>`).join('')
 			: `<p class="ms-empty">${esc(text.empty)}</p>`;
@@ -199,27 +209,118 @@ if (requestPage) {
 		}
 	});
 
+	// Drawing and product lines
+	function addLine(kind) {
+		const box = requestPage.querySelector(`[data-lines="${kind}"]`);
+		const node = requestPage.querySelector(`[data-template="${kind}"]`).content.firstElementChild.cloneNode(true);
+		const prefix = kind[0] + (++serial) + '_';
+
+		node.querySelectorAll('[name]').forEach(el => { el.name = prefix + el.name; });
+		node.dataset.prefix = prefix;
+		box.appendChild(node);
+		number(kind);
+		node.querySelector('input:not([type=file])')?.focus();
+	}
+
+	function number(kind) {
+		requestPage.querySelectorAll(`[data-lines="${kind}"] .ms-line`).forEach((line, i) => { line.querySelector('[data-n]').textContent = i + 1; });
+	}
+
+	requestPage.addEventListener('click', event => {
+		const add = event.target.closest('[data-add-line]');
+		const remove = event.target.closest('[data-remove-line]');
+
+		if (add) addLine(add.dataset.addLine);
+
+		if (remove) {
+			const line = remove.closest('.ms-line');
+			const kind = line.dataset.line;
+			line.remove();
+			number(kind);
+		}
+	});
+
+	// Start with one drawing line: custom extrusions are what most requests are about
+	addLine('drawing');
+
+	function fail(message) {
+		errorBox.textContent = message;
+		errorBox.hidden = false;
+		errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+
 	form.addEventListener('submit', async event => {
 		event.preventDefault();
 		errorBox.hidden = true;
 
+		const data = new FormData(form);
+		const payload = {};
+
+		for (const key of ['company', 'name', 'email', 'phone', 'country', 'region', 'city', 'industry', 'annual_spend', 'origin', 'message', 'website', 'lang']) {
+			payload[key] = (data.get(key) || '').toString();
+		}
+
+		payload.certs = data.getAll('certs');
+		payload.nda = data.get('nda') ? 1 : 0;
+		payload.items = load().filter(i => SHAPES[i.shape]).map(i => ({ ...i, kind: 'profile' }));
+
+		const body = new FormData();
+		let files = 0;
+
+		for (const line of requestPage.querySelectorAll('.ms-line')) {
+			const prefix = line.dataset.prefix;
+			const kind = line.dataset.line;
+			const item = { kind, ...specOf(form, prefix), part: (data.get(prefix + 'part') || '').toString().trim(), product: (data.get(prefix + 'product') || '').toString() };
+			const picked = [...(line.querySelector('input[type=file]')?.files || [])];
+
+			// A line left empty is skipped; a line with files or a quantity needs its name
+			if (!item.part && !picked.length && !data.get(prefix + 'quantity')) continue;
+
+			if (!item.part) {
+				line.querySelector('[name$="part"]').focus();
+				return fail(text.err_items);
+			}
+
+			if (!data.get(prefix + 'quantity')) {
+				line.querySelector('[name$="quantity"]').focus();
+				return fail(text.err_items);
+			}
+
+			for (const file of picked) {
+				const ext = file.name.toLowerCase().split('.').pop();
+				if (!text.accept.includes(ext)) return fail(text.err_file.replace('%s', file.name));
+				if (file.size > text.max_mb * 1048576) return fail(text.err_size.replace('%s', file.name));
+				body.append('file_' + payload.items.length, file, file.name);
+				files++;
+			}
+
+			payload.items.push(item);
+		}
+
+		if (files > text.max_files) return fail(text.err_count);
+		if (!payload.company || !payload.name || !payload.email || !payload.phone || !payload.annual_spend || !form.email.checkValidity()) return fail(text.err_contact);
+		if (!payload.items.length) return fail(text.err_items);
+
+		body.append('payload', JSON.stringify(payload));
+
 		const button = form.querySelector('button[type="submit"]');
-		const payload = Object.fromEntries(new FormData(form));
-		payload.items = load();
+		const label = button.textContent;
 		button.disabled = true;
+		button.textContent = text.sending;
 
 		try {
-			const res = await fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-			const data = await res.json();
+			const res = await fetch('/api/requests', { method: 'POST', body });
+			const answer = await res.json().catch(() => ({}));
 
-			if (!res.ok) throw new Error(data.error || 'error');
+			if (!res.ok) throw new Error(answer.error || 'error');
 
 			save([]);
-			requestPage.querySelector('.ms-request__grid').innerHTML = `<div class="ms-sent"><h2>${esc(text.sent_title)}</h2><p>${esc(text.sent.replace('%s', data.ref))}</p></div>`;
+			form.outerHTML = `<div class="ms-sent ms-panel"><h2>${esc(text.sent_title)}</h2><p>${esc(text.sent.replace('%s', answer.ref))}</p></div>`;
+			window.scrollTo({ top: 0, behavior: 'smooth' });
 		} catch (e) {
-			errorBox.textContent = e.message === 'contact' ? 'Please check your name and email.' : 'The request could not be sent. Please try again.';
-			errorBox.hidden = false;
+			fail({ contact: text.err_contact, items: text.err_items, filetype: text.err_file.replace('%s', ''), filesize: text.err_size.replace('%s', ''), filecount: text.err_count }[e.message] || text.err_send);
 			button.disabled = false;
+			button.textContent = label;
 		}
 	});
 

@@ -5,6 +5,11 @@ import { getProfile, manufacturers, options, matches, search, listProfiles } fro
 import { profileUrl, dieTable } from './site.js';
 import { translator } from './i18n.js';
 import { importDies, parseDieList, loadCatalog, catalogVersion } from './import.js';
+import { readFile, size as fileSize } from './files.js';
+
+const SPEND_LABEL = { lt50k: '< $50k', '50k-250k': '$50k–250k', '250k-1m': '$250k–1M', '1m-5m': '$1–5M', gt5m: '> $5M' };
+const ORIGIN_LABEL = { any: 'Best total cost', domestic: 'North American mills only', offshore: 'Offshore preferred' };
+const CERT_LABEL = { mtr: 'Mill test reports', coc: 'C of C', ppap: 'PPAP', iso: 'ISO 9001 / IATF mill', dfars: 'DFARS / Buy America', reach: 'REACH / RoHS' };
 
 const COOKIE = 'ms_admin';
 const SESSION_DAYS = 7;
@@ -69,6 +74,7 @@ export async function handle(request, env, url, path) {
 
 	if (path === '/admin') return dashboard(db, flash);
 	if (path === '/admin/requests') return requestsList(db, url, flash);
+	if ((m = path.match(/^\/admin\/files\/(\d+)$/))) return fileDownload(env, Number(m[1]));
 	if ((m = path.match(/^\/admin\/requests\/(\d+)$/))) return post ? requestSave(db, request, Number(m[1])) : requestView(db, Number(m[1]), flash);
 	if (path === '/admin/profiles') return profilesList(db, url, flash);
 	if (path === '/admin/profiles/new') return post ? profileSave(db, request, 0) : profileEdit(db, 0, flash, url);
@@ -139,13 +145,13 @@ async function dashboard(db, flash) {
 function requestTable(rows) {
 	if (!rows.length) return '<p class="ms-hint">No requests yet.</p>';
 
-	return `<table class="ms-table ms-table--admin"><thead><tr><th>Ref</th><th>Date</th><th>Customer</th><th>Items</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr>
-<td><a href="/admin/requests/${r.id}" class="ms-mono">${e(r.ref)}</a></td><td>${e(r.created_at.slice(0, 16))}</td><td>${e(r.company || r.name)}<br><small>${e(r.email)}</small></td><td>${r.items}</td><td><span class="ms-status ms-status--${e(r.status.replace(' ', '-'))}">${e(r.status)}</span></td></tr>`).join('')}</tbody></table>`;
+	return `<table class="ms-table ms-table--admin"><thead><tr><th>Ref</th><th>Date</th><th>Customer</th><th>Annual purchases</th><th>Items</th><th>Files</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr>
+<td><a href="/admin/requests/${r.id}" class="ms-mono">${e(r.ref)}</a></td><td>${e(r.created_at.slice(0, 16))}</td><td>${e(r.company || r.name)}<br><small>${e(r.email)} · ${e([r.region, r.country].filter(Boolean).join(', '))}</small></td><td>${e(SPEND_LABEL[r.annual_spend] || '—')}</td><td>${r.items}</td><td>${r.files || ''}</td><td><span class="ms-status ms-status--${e(r.status.replace(' ', '-'))}">${e(r.status)}</span></td></tr>`).join('')}</tbody></table>`;
 }
 
 async function requestsList(db, url, flash) {
 	const status = STATUSES.includes(url.searchParams.get('status')) ? url.searchParams.get('status') : '';
-	const rows = (await db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS items FROM requests r ${status ? 'WHERE status = ?' : ''} ORDER BY r.id DESC LIMIT 200`).bind(...(status ? [status] : [])).all()).results;
+	const rows = (await db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS items, (SELECT COUNT(*) FROM files f WHERE f.request_id = r.id) AS files FROM requests r ${status ? 'WHERE status = ?' : ''} ORDER BY r.id DESC LIMIT 200`).bind(...(status ? [status] : [])).all()).results;
 	const tabs = [['', 'All']].concat(STATUSES.map(s => [s, s])).map(([s, label]) => `<a href="/admin/requests${s ? '?status=' + encodeURIComponent(s) : ''}"${s === status ? ' aria-current="page"' : ''}>${e(label)}</a>`).join('');
 
 	return html(adminPage({ title: 'Requests', active: 'requests', flash, body: `<h1>Requests</h1><nav class="ms-tabs">${tabs}</nav>${requestTable(rows)}` }));
@@ -162,12 +168,28 @@ async function requestView(db, id, flash) {
 	const ids = items.map(i => i.profile_id).filter(Boolean);
 	const dieRows = ids.length ? (await db.prepare(`SELECT d.profile_id, d.die_number, m.name AS maker FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id WHERE d.profile_id IN (${ids.map(() => '?').join(',')}) ORDER BY m.sort, d.die_number`).bind(...ids).all()).results : [];
 
-	const rows = items.map(i => {
-		const dims = JSON.parse(i.dims);
-		const dies = dieRows.filter(d => d.profile_id === i.profile_id).map(d => `${e(d.maker)} <span class="ms-mono">${e(d.die_number)}</span>`).join('<br>') || '<span class="ms-muted">no die — new profile</span>';
-		const link = i.profile_id ? `<a href="/admin/profiles/${i.profile_id}">${e(i.title)}</a>${i.profile_status === 'pending' ? ' <span class="ms-badge ms-badge--warn">pending</span>' : ''}` : `${e(i.title)} <span class="ms-badge">custom</span>`;
+	const files = (await db.prepare(`SELECT id, item_id, name, size FROM files WHERE request_id = ? ORDER BY id`).bind(id).all()).results;
+	const fileLinks = list => list.map(f => `<a href="/admin/files/${f.id}"><i class="ms-file"></i>${e(f.name)}</a> <small class="ms-muted">${fileSize(f.size)}</small>`).join('<br>');
+	const volume = i => `<b>${i.quantity.toLocaleString('en-CA')} ${e(i.qty_unit || 'pcs')}</b>${i.annual_usage ? `<br><small>${Number(i.annual_usage).toLocaleString('en-CA')} ${e(i.annual_unit)}/yr</small>` : ''}`;
 
-		return `<tr><td class="ms-fig-cell">${drawing(i.shape, dims, { compact: true, size: 48 })}</td><td>${link}<br><small class="ms-mono">${SHAPES[i.shape].params.map(([k, l]) => `${l}: ${f(dims[k])}`).join(' · ')}</small></td><td><small>${dies}</small></td><td>${e(i.alloy)}</td><td>${e(i.finish)}</td><td>${e(i.length)}</td><td>${i.quantity}</td><td>${e(i.note)}</td></tr>`;
+	const rows = items.map(i => {
+		const kind = i.kind || 'profile';
+		let fig = '', what = '', dies = '';
+
+		if (kind === 'profile') {
+			const dims = JSON.parse(i.dims);
+			fig = SHAPES[i.shape] ? drawing(i.shape, dims, { compact: true, size: 48 }) : '';
+			what = (i.profile_id ? `<a href="/admin/profiles/${i.profile_id}">${e(i.title)}</a>${i.profile_status === 'pending' ? ' <span class="ms-badge ms-badge--warn">pending</span>' : ''}` : `${e(i.title)} <span class="ms-badge">custom</span>`)
+				+ (SHAPES[i.shape] ? `<br><small class="ms-mono">${SHAPES[i.shape].params.map(([k, l]) => `${l}: ${f(dims[k])}`).join(' · ')}</small>` : '');
+			dies = dieRows.filter(d => d.profile_id === i.profile_id).map(d => `${e(d.maker)} <span class="ms-mono">${e(d.die_number)}</span>`).join('<br>') || '<span class="ms-muted">no die — new profile</span>';
+		} else if (kind === 'drawing') {
+			what = `<b>${e(i.part)}</b> <span class="ms-badge">drawing</span>`;
+			dies = fileLinks(files.filter(f => f.item_id === i.id)) || '<span class="ms-muted">no file attached</span>';
+		} else {
+			what = `<b>${e(i.part)}</b> <span class="ms-badge">${e(i.product)}</span>`;
+		}
+
+		return `<tr><td class="ms-fig-cell">${fig}</td><td>${what}</td><td><small>${dies}</small></td><td>${e(i.alloy) || '—'}<br><small>${e(i.finish)}</small></td><td>${e(i.length)}</td><td class="ms-num">${volume(i)}</td><td>${e(i.required_by) || '—'}</td><td><small>${e(i.note)}</small></td></tr>`;
 	}).join('');
 
 	const body = `<nav class="ms-crumbs"><a href="/admin/requests">Requests</a></nav>
@@ -175,7 +197,8 @@ async function requestView(db, id, flash) {
 <div class="ms-admin__cols">
   <section class="ms-panel">
     <h2>Customer</h2>
-    <dl class="ms-dl"><dt>Name</dt><dd>${e(r.name)}</dd><dt>Company</dt><dd>${e(r.company) || '—'}</dd><dt>Email</dt><dd><a href="mailto:${e(r.email)}?subject=${encodeURIComponent('Your request ' + r.ref)}">${e(r.email)}</a></dd><dt>Phone</dt><dd>${e(r.phone) || '—'}</dd><dt>City</dt><dd>${e(r.city) || '—'}</dd><dt>Language</dt><dd>${e(r.lang)}</dd><dt>Received</dt><dd>${e(r.created_at)} UTC</dd></dl>
+    <dl class="ms-dl"><dt>Company</dt><dd><b>${e(r.company) || '—'}</b></dd><dt>Name</dt><dd>${e(r.name)}</dd><dt>Email</dt><dd><a href="mailto:${e(r.email)}?subject=${encodeURIComponent('Your request ' + r.ref)}">${e(r.email)}</a></dd><dt>Phone</dt><dd>${e(r.phone) || '—'}</dd><dt>Delivery to</dt><dd>${e([r.city, r.region, r.country].filter(Boolean).join(', ')) || '—'}</dd><dt>Industry</dt><dd>${e(r.industry) || '—'}</dd><dt>Annual purchases</dt><dd>${e(SPEND_LABEL[r.annual_spend] || '—')}</dd><dt>Mill origin</dt><dd>${e(ORIGIN_LABEL[r.origin] || '—')}</dd><dt>Documents</dt><dd>${e(String(r.certs || '').split(',').filter(Boolean).map(c => CERT_LABEL[c] || c).join(', ')) || '—'}</dd><dt>NDA</dt><dd>${r.nda ? '<b>Requested before drawings are reviewed</b>' : 'no'}</dd><dt>Language</dt><dd>${e(r.lang)}</dd><dt>Received</dt><dd>${e(r.created_at)} UTC</dd></dl>
+    ${files.length ? `<h3>Files</h3><p>${fileLinks(files)}</p>` : ''}
     ${r.message ? `<h3>Message</h3><p class="ms-pre">${e(r.message)}</p>` : ''}
   </section>
   <form method="post" class="ms-panel">
@@ -186,7 +209,7 @@ async function requestView(db, id, flash) {
   </form>
 </div>
 <h2>Items</h2>
-<table class="ms-table ms-table--admin"><thead><tr><th></th><th>Profile</th><th>Dies</th><th>Alloy</th><th>Finish</th><th>Length</th><th>Qty</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>`;
+<table class="ms-table ms-table--admin"><thead><tr><th></th><th>Part</th><th>Dies / files</th><th>Alloy / finish</th><th>Length</th><th class="ms-num">Order / annual</th><th>Required</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>`;
 
 	return html(adminPage({ title: 'Request ' + r.ref, active: 'requests', flash, body }));
 }
@@ -198,6 +221,21 @@ async function requestSave(db, request, id) {
 	await db.prepare(`UPDATE requests SET status = ?, admin_notes = ? WHERE id = ?`).bind(status, String(data.admin_notes || '').slice(0, 5000), id).run();
 
 	return redirect(`/admin/requests/${id}?ok=Saved`);
+}
+
+async function fileDownload(env, id) {
+	const file = await readFile(env, id);
+
+	if (!file) {
+		return html(adminPage({ title: 'Not found', body: '<h1>File not found</h1>' }), { status: 404 });
+	}
+
+	return new Response(file.body, { headers: {
+		'content-type': 'application/octet-stream',
+		'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.meta.name)}`,
+		'cache-control': 'private, no-store',
+		'x-content-type-options': 'nosniff'
+	} });
 }
 
 /* ------------------------------------------------------------------ profiles */

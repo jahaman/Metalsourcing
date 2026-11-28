@@ -1,6 +1,6 @@
 # Metal Sourcing — metalsourcing.ca
 
-A catalog of aluminum profiles from Canadian extruders. One profile can be listed under many extruders' die numbers. Customers pick an alloy, finish, length and quantity and send a request. If their profile isn't in the catalog, they can draw it to size in the custom builder. No prices, shipping or payment.
+Requests for quote from manufacturers in Canada and the US buying aluminum in production volumes. They send custom parts with drawings (DXF, DWG, STEP, STL, IGES, PDF, ZIP), standard shapes from the catalog, shapes drawn on the site, and other aluminum (sheet, plate, bar, tube, fabrication, finishing). Each line has order quantity, annual usage and required delivery. The company form asks for annual aluminum purchases, mill origin (best cost, North American only, offshore), documents and NDA. Alummerce then quotes from Canadian extruders or offshore mills. Extruder names and die numbers are visible in the admin only. No prices or payment on the site.
 
 Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare deploys every push to `main` (Workers Builds, `npx wrangler deploy`).
 
@@ -18,6 +18,7 @@ Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare dep
 | `data/catalog.json` | Standard dies of Extrudex, Can Art and Signature, grouped into profiles |
 | `data/sources/`, `scripts/` | The source tables and the scripts that build `data/catalog.json` |
 | `src/catalog.js` | Queries and search (understands "2 x 2 x 1/8 angle", "square tube 1", mm) |
+| `src/files.js` | Uploaded drawings: R2 bucket `FILES` when bound, otherwise stored in D1 (1.5 MB chunks); admin download only |
 | `src/mail.js` | New-request e-mail via Cloudflare Email Routing (optional) |
 | `src/i18n.js` | English and French text |
 | `public/shapes.js` | Shape geometry, weight per foot and SVG drawings (used by the browser and the Worker) |
@@ -27,7 +28,8 @@ Runs as a Cloudflare Worker with a D1 database. Nothing to build: Cloudflare dep
 
 1. **Admin password:** go to Workers & Pages → *metalsourcing* → Settings → Variables and Secrets. Add a **Secret** named `ADMIN_PASSWORD`, then sign in at `/admin`.
 2. **Domain:** go to Settings → Domains & Routes → Add → Custom domain → `metalsourcing.ca` (and `www.metalsourcing.ca`).
-3. **Request e-mails (optional):**
+3. **Drawing storage (recommended):** uploads work now, stored in D1. For large volumes, turn on R2 (dashboard → R2), then add `"r2_buckets": [{ "binding": "FILES", "bucket_name": "metalsourcing-files" }]` to `wrangler.jsonc`. New uploads go to R2, and older ones stay readable from D1.
+4. **Request e-mails (optional):**
    - Turn on Email Routing for metalsourcing.ca and verify the address that should receive requests.
    - Uncomment `send_email` and `vars` in `wrangler.jsonc` with that address.
 

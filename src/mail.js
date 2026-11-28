@@ -5,24 +5,36 @@
  */
 import { EmailMessage } from 'cloudflare:email';
 
-export async function notifyRequest(env, request, items, origin) {
+export async function notifyRequest(env, request, items, files, origin) {
 	if (!env.MAILER || !env.MAIL_FROM || !env.MAIL_TO) {
 		return;
 	}
 
-	const lines = items.map((i, n) => `${n + 1}. ${i.title} — ${i.quantity} pcs, ${[i.alloy, i.finish, i.length].filter(Boolean).join(', ')}${i.profile_id ? '' : ' (custom)'}${i.note ? `\n   Note: ${i.note}` : ''}`);
+	const qty = i => `${i.quantity} ${i.qty_unit}`;
+	const lines = items.map((i, n) => [
+		`${n + 1}. ${i.kind === 'drawing' ? 'Drawing: ' : i.kind === 'product' ? `${i.product}: ` : ''}${i.title}${i.kind === 'profile' && !i.profile_id ? ' (custom shape)' : ''}`,
+		`   Order: ${qty(i)}${i.annual_usage ? ` · annual usage ${i.annual_usage} ${i.annual_unit}` : ''}${i.required_by ? ` · required by ${i.required_by}` : ''}`,
+		[i.alloy, i.finish, i.length].filter(Boolean).length ? `   ${[i.alloy, i.finish, i.length].filter(Boolean).join(', ')}` : '',
+		i.note ? `   Note: ${i.note}` : ''
+	].filter(Boolean).join('\n'));
 
 	const text = [
 		`New request ${request.ref}`,
 		'',
+		`Company: ${request.company}`,
 		`Name: ${request.name}`,
-		request.company && `Company: ${request.company}`,
 		`Email: ${request.email}`,
 		request.phone && `Phone: ${request.phone}`,
-		request.city && `City: ${request.city}`,
+		`Location: ${[request.city, request.region, request.country].filter(Boolean).join(', ')}`,
+		request.industry && `Industry: ${request.industry}`,
+		`Annual aluminum spend: ${request.annual_spend || '—'}`,
+		`Mill origin: ${request.origin}`,
+		request.certs && `Documents: ${request.certs}`,
+		request.nda ? 'NDA requested before drawings are shared' : '',
 		'',
 		...lines,
 		'',
+		files.length ? `Files (${files.length}): ${files.map(f => f.name).join(', ')}` : '',
 		request.message && `Message:\n${request.message}\n`,
 		`Open in admin: ${origin}/admin/requests/${request.id}`
 	].filter(line => typeof line === 'string').join('\n').replace(/\n{3,}/g, '\n\n');

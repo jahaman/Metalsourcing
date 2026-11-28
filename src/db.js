@@ -1,11 +1,10 @@
 /**
- * D1 schema and sample data. The Worker creates its tables on first use (no migration step in the
- * build), and loads the sample catalog when the profile table is empty.
+ * D1 schema. The Worker creates and migrates its tables on first use (no migration step in the build).
  */
 import { normalize, weightPerFoot, title, dimKey } from '../public/shapes.js';
 import { loadCatalog } from './import.js';
 
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -77,7 +76,44 @@ const SCHEMA = [
 		quantity INTEGER NOT NULL DEFAULT 1,
 		note TEXT DEFAULT ''
 	)`,
-	`CREATE INDEX IF NOT EXISTS items_request ON request_items (request_id)`
+	`CREATE INDEX IF NOT EXISTS items_request ON request_items (request_id)`,
+	// v2: uploaded drawings (R2 when bound, otherwise D1 chunks)
+	`CREATE TABLE IF NOT EXISTS files (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		request_id INTEGER NOT NULL,
+		item_id INTEGER,
+		name TEXT NOT NULL,
+		type TEXT DEFAULT '',
+		size INTEGER NOT NULL DEFAULT 0,
+		storage TEXT NOT NULL DEFAULT 'd1',
+		key TEXT DEFAULT '',
+		created_at TEXT NOT NULL DEFAULT (datetime('now'))
+	)`,
+	`CREATE INDEX IF NOT EXISTS files_request ON files (request_id)`,
+	`CREATE TABLE IF NOT EXISTS file_chunks (
+		file_id INTEGER NOT NULL,
+		n INTEGER NOT NULL,
+		data BLOB NOT NULL,
+		PRIMARY KEY (file_id, n)
+	)`
+];
+
+// v2: RFQ details. Each runs once; "duplicate column" errors (already migrated) are ignored.
+const COLUMNS = [
+	['requests', 'country', "TEXT DEFAULT ''"],
+	['requests', 'region', "TEXT DEFAULT ''"],
+	['requests', 'industry', "TEXT DEFAULT ''"],
+	['requests', 'origin', "TEXT DEFAULT ''"],
+	['requests', 'certs', "TEXT DEFAULT ''"],
+	['requests', 'annual_spend', "TEXT DEFAULT ''"],
+	['requests', 'nda', 'INTEGER NOT NULL DEFAULT 0'],
+	['request_items', 'kind', "TEXT NOT NULL DEFAULT 'profile'"],
+	['request_items', 'part', "TEXT DEFAULT ''"],
+	['request_items', 'qty_unit', "TEXT DEFAULT 'pcs'"],
+	['request_items', 'annual_usage', "TEXT DEFAULT ''"],
+	['request_items', 'annual_unit', "TEXT DEFAULT ''"],
+	['request_items', 'required_by', "TEXT DEFAULT ''"],
+	['request_items', 'product', "TEXT DEFAULT ''"]
 ];
 
 // The real extruders and their dies come from data/catalog.json (src/import.js)
@@ -106,6 +142,10 @@ export function ensureSchema(db) {
 
 			if (version !== SCHEMA_VERSION) {
 				await db.batch(SCHEMA.map(sql => db.prepare(sql)));
+
+				for (const [table, column, type] of COLUMNS) {
+					await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run().catch(() => {});
+				}
 				await db.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)`).bind(SCHEMA_VERSION).run();
 			}
 

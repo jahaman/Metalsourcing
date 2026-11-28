@@ -1,6 +1,10 @@
 import { SHAPES, drawing, f, trim } from '../public/shapes.js';
 import { e, html, page } from './html.js';
 import { resourcesPage } from './resources.js';
+import { ACCEPT, MAX_FILE, MAX_FILES } from './files.js';
+import { PRODUCTS, SPEND, CERTS } from './api.js';
+
+const INDUSTRIES = ['transport', 'building', 'electrical', 'machinery', 'marine', 'energy', 'consumer', 'aerospace', 'other'];
 import { shapeCounts, listProfiles, getProfile, options, manufacturers, search } from './catalog.js';
 
 const DEFAULT_DIMS = {
@@ -90,6 +94,9 @@ async function home(c) {
     <span class="ms-shape__count">${e(t('profiles_count', counts[key] || 0))}</span>
   </a>`).join('');
 
+	const sources = [['extrusions', '/request'], ['standard', '/catalog'], ['flat', '/request'], ['fab', '/request'], ['finish', '/request'], ['logistics', '/request']]
+		.map(([k, href]) => `<a class="ms-source" href="${href}"><b>${e(t('src_' + k))}</b><span>${e(t('src_' + k + '_t'))}</span></a>`).join('');
+
 	const body = `
 <section class="ms-hero">
   <div class="ms-wrap ms-hero__grid">
@@ -97,25 +104,35 @@ async function home(c) {
       <p class="ms-eyebrow">${e(t('tagline'))}</p>
       <h1>${e(t('hero_title'))}</h1>
       <p class="ms-lead">${e(t('hero_lead'))}</p>
-      <div class="ms-actions"><a class="ms-btn ms-btn--primary" href="/catalog">${e(t('hero_cta_catalog'))}</a><a class="ms-btn" href="/custom">${e(t('hero_cta_custom'))}</a></div>
+      <div class="ms-actions"><a class="ms-btn ms-btn--primary" href="/request">${e(t('hero_cta_quote'))}</a><a class="ms-btn" href="/catalog">${e(t('hero_cta_catalog'))}</a><a class="ms-btn" href="/custom">${e(t('hero_cta_custom'))}</a></div>
     </div>
-    <div class="ms-hero__art" aria-hidden="true">${drawing('channel', { h: 3, b: 1.5, tw: 0.17, tf: 0.26 }, { size: 360 })}</div>
+    <div class="ms-hero__art" aria-hidden="true">${drawing('channel', { h: 3, b: 1.5, tw: 0.17, tf: 0.26, r: 0.25 }, { size: 360 })}</div>
   </div>
-</section>
-<section class="ms-section ms-wrap">
-  <h2>${e(t('shapes'))}</h2>
-  <div class="ms-shapes">${shapes}</div>
 </section>
 <section class="ms-section ms-wrap ms-how">
   <h2>${e(t('how_title'))}</h2>
   <ol class="ms-steps"><li>${e(t('how_1'))}</li><li>${e(t('how_2'))}</li><li>${e(t('how_3'))}</li></ol>
 </section>
 <section class="ms-section ms-wrap">
+  <h2>${e(t('source_title'))}</h2>
+  <div class="ms-sources">${sources}</div>
+</section>
+<section class="ms-section ms-wrap">
   <div class="ms-band">
-    <div><h2>${e(t('stock_title'))}</h2><p>${e(t('stock_lead'))}</p></div>
-    <a class="ms-btn ms-btn--primary" href="https://www.alustock.ca/" rel="noopener">${e(t('stock_cta'))}</a>
+    <div><h2>${e(t('volume_title'))}</h2><p>${e(t('volume_lead'))}</p></div>
+    <a class="ms-btn ms-btn--primary" href="/request">${e(t('hero_cta_quote'))}</a>
   </div>
+</section>
+<section class="ms-section ms-wrap">
+  <h2>${e(t('hero_cta_catalog'))}</h2>
+  <div class="ms-shapes">${shapes}</div>
   <p class="ms-mills">${e(t('mills_count', mills.length, mills.reduce((n, m) => n + m.dies, 0).toLocaleString(c.lang === 'fr' ? 'fr-CA' : 'en-CA')))} <a href="/resources">${e(t('nav_resources'))} →</a></p>
+</section>
+<section class="ms-section ms-wrap">
+  <div class="ms-band ms-band--light">
+    <div><h2>${e(t('stock_title'))}</h2><p>${e(t('stock_lead'))}</p></div>
+    <a class="ms-btn" href="https://www.alustock.ca/" rel="noopener">${e(t('stock_cta'))}</a>
+  </div>
 </section>`;
 
 	return html(page({ ...c, title: '', body }));
@@ -182,6 +199,17 @@ function optionSelect(name, label, rows) {
 	return `<label class="ms-field"><span>${e(label)}</span><select name="${name}">${rows.map(r => `<option>${e(r.label)}</option>`).join('')}</select></label>`;
 }
 
+const UNIT_KEYS = ['pcs', 'lb', 'kg', 'ft', 'm'];
+
+// Order quantity, annual usage and required date — the same fields on every request line
+export function volumeFields(t, { prefix = '', unit = 'pcs' } = {}) {
+	const units = (name, selected) => `<select name="${prefix}${name}" aria-label="${e(t('unit'))}">${UNIT_KEYS.map(u => `<option value="${u}"${u === selected ? ' selected' : ''}>${e(t('unit_' + u))}</option>`).join('')}</select>`;
+
+	return `<div class="ms-field"><span>${e(t('order_qty'))} *</span><div class="ms-qty"><input type="number" name="${prefix}quantity" min="1" step="any" required inputmode="decimal">${units('qty_unit', unit)}</div></div>
+  <div class="ms-field"><span>${e(t('annual_usage'))}</span><div class="ms-qty"><input type="number" name="${prefix}annual_usage" min="0" step="any" inputmode="decimal">${units('annual_unit', 'lb')}</div></div>
+  <label class="ms-field"><span>${e(t('required_by'))}</span><input type="date" name="${prefix}required_by"></label>`;
+}
+
 export function specForm(c, opts, profileJson) {
 	const { t } = c;
 
@@ -191,8 +219,8 @@ export function specForm(c, opts, profileJson) {
   <p class="ms-hint ms-hint--tight"><a href="/resources#pick" target="_blank">${e(t('which_alloy'))}</a></p>
   ${optionSelect('finish', t('finish'), opts.finish)}
   ${optionSelect('length', t('length'), opts.length)}
-  <label class="ms-field"><span>${e(t('quantity'))}</span><input type="number" name="quantity" value="1" min="1" max="100000" required></label>
-  <label class="ms-field"><span>${e(t('note'))}</span><input type="text" name="note" maxlength="200"></label>
+  ${volumeFields(t)}
+  <label class="ms-field"><span>${e(t('note'))}</span><input type="text" name="note" maxlength="500" placeholder="${e(t('note_ph'))}"></label>
   <button class="ms-btn ms-btn--primary" type="submit">${e(t('add_request'))}</button>
   <p class="ms-added" data-added hidden>${e(t('added'))} — <a href="/request">${e(t('nav_request'))} →</a></p>
 </form>`;
@@ -267,27 +295,98 @@ async function custom(c) {
 
 async function requestPage(c) {
 	const { t } = c;
-	const text = { remove: t('remove'), empty: t('request_empty'), sent: t('sent_lead'), sent_title: t('sent_title'), alloy: t('alloy'), finish: t('finish'), length: t('length'), quantity: t('quantity') };
+	const opts = await options(c.env.DB);
+	const text = {
+		remove: t('remove'), empty: t('request_empty'), sent: t('sent_lead'), sent_title: t('sent_title'), alloy: t('alloy'), finish: t('finish'), length: t('length'),
+		order_qty: t('order_qty'), annual_usage: t('annual_usage'), required_by: t('required_by'),
+		units: Object.fromEntries(UNIT_KEYS.map(u => [u, t('unit_' + u)])),
+		err_contact: t('err_contact'), err_items: t('err_items'), err_file: t('err_file'), err_size: t('err_size'), err_count: t('err_count'), err_send: t('err_send'), sending: t('sending'),
+		accept: ACCEPT, max_mb: MAX_FILE / 1048576, max_files: MAX_FILES
+	};
+	const select = (name, rows, { empty = '', required = false } = {}) => `<select name="${name}"${required ? ' required' : ''}>${empty ? `<option value="">${e(empty)}</option>` : ''}${rows.map(([v, l]) => `<option value="${e(v)}">${e(l)}</option>`).join('')}</select>`;
+	const optionRows = kind => opts[kind].map(o => [o.label, o.label]);
+	const accept = ACCEPT.map(x => '.' + x).join(',');
+
+	const drawingLine = `<fieldset class="ms-line" data-line="drawing">
+  <legend>${e(t('drawing_part'))} <span data-n></span></legend>
+  <button type="button" class="ms-link ms-link--danger ms-line__remove" data-remove-line>${e(t('remove'))}</button>
+  <div class="ms-line__grid">
+    <label class="ms-field ms-line__wide"><span>${e(t('part_name'))} *</span><input name="part" maxlength="120" required placeholder="${e(t('part_name_ph'))}"></label>
+    <label class="ms-field ms-line__wide ms-drop"><span>${e(t('files'))}</span><input type="file" name="files" multiple accept="${accept}"><small>${e(t('files_hint', ACCEPT.slice(0, 8).join(', ').toUpperCase(), MAX_FILE / 1048576))}</small></label>
+    <label class="ms-field"><span>${e(t('alloy'))}</span>${select('alloy', optionRows('alloy'), { empty: t('not_sure') })}</label>
+    <label class="ms-field"><span>${e(t('finish'))}</span>${select('finish', optionRows('finish'), { empty: t('not_sure') })}</label>
+    <label class="ms-field"><span>${e(t('length'))}</span><input name="length" maxlength="40" placeholder="${e(t('length_ph'))}"></label>
+    ${volumeFields(t)}
+    <label class="ms-field ms-line__wide"><span>${e(t('note'))}</span><input name="note" maxlength="500" placeholder="${e(t('drawing_note_ph'))}"></label>
+  </div>
+</fieldset>`;
+
+	const productLine = `<fieldset class="ms-line" data-line="product">
+  <legend>${e(t('other_product'))} <span data-n></span></legend>
+  <button type="button" class="ms-link ms-link--danger ms-line__remove" data-remove-line>${e(t('remove'))}</button>
+  <div class="ms-line__grid">
+    <label class="ms-field"><span>${e(t('product_type'))}</span>${select('product', PRODUCTS.map(k => [k, t('product_' + k)]))}</label>
+    <label class="ms-field ms-line__wide"><span>${e(t('product_desc'))} *</span><input name="part" maxlength="300" required placeholder="${e(t('product_desc_ph'))}"></label>
+    ${volumeFields(t, { unit: 'lb' })}
+    <label class="ms-field ms-line__wide"><span>${e(t('note'))}</span><input name="note" maxlength="500"></label>
+  </div>
+</fieldset>`;
+
+	const radios = (name, rows, checked) => rows.map(([v, l, hint]) => `<label class="ms-radio"><input type="radio" name="${name}" value="${v}"${v === checked ? ' checked' : ''}> <span><b>${e(l)}</b>${hint ? `<small>${e(hint)}</small>` : ''}</span></label>`).join('');
 
 	const body = `
 <section class="ms-wrap ms-section ms-request" data-request-page='${e(JSON.stringify(text))}'>
   <h1>${e(t('request_title'))}</h1>
-  <div class="ms-request__grid">
-    <div data-request-items></div>
-    <form class="ms-request__form" data-request-form>
-      <h2>${e(t('request_details'))}</h2>
-      <label class="ms-field"><span>${e(t('name'))} *</span><input name="name" required maxlength="100" autocomplete="name"></label>
-      <label class="ms-field"><span>${e(t('company'))}</span><input name="company" maxlength="120" autocomplete="organization"></label>
-      <label class="ms-field"><span>${e(t('email'))} *</span><input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-      <label class="ms-field"><span>${e(t('phone'))}</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
-      <label class="ms-field"><span>${e(t('city'))}</span><input name="city" maxlength="120" autocomplete="address-level2"></label>
-      <label class="ms-field"><span>${e(t('message'))}</span><textarea name="message" rows="4" maxlength="2000"></textarea></label>
-      <label class="ms-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
-      <input type="hidden" name="lang" value="${c.lang}">
-      <button class="ms-btn ms-btn--primary" type="submit">${e(t('send_request'))}</button>
-      <p class="ms-error" data-request-error hidden></p>
-    </form>
-  </div>
+  <p class="ms-lead">${e(t('request_lead'))}</p>
+  <form class="ms-request__form" data-request-form novalidate>
+    <div class="ms-request__grid">
+      <div class="ms-request__lines">
+        <section class="ms-panel">
+          <h2>${e(t('lines_drawings'))}</h2>
+          <p class="ms-hint">${e(t('lines_drawings_hint'))}</p>
+          <div data-lines="drawing"></div>
+          <button type="button" class="ms-btn" data-add-line="drawing">+ ${e(t('add_drawing'))}</button>
+        </section>
+        <section class="ms-panel">
+          <h2>${e(t('lines_profiles'))}</h2>
+          <div data-request-items></div>
+          <p class="ms-actions"><a class="ms-btn" href="/catalog">${e(t('nav_catalog'))}</a><a class="ms-btn" href="/custom">${e(t('hero_cta_custom'))}</a></p>
+        </section>
+        <section class="ms-panel">
+          <h2>${e(t('lines_products'))}</h2>
+          <p class="ms-hint">${e(t('lines_products_hint'))}</p>
+          <div data-lines="product"></div>
+          <button type="button" class="ms-btn" data-add-line="product">+ ${e(t('add_product'))}</button>
+        </section>
+      </div>
+      <aside class="ms-request__contact ms-panel">
+        <h2>${e(t('request_details'))}</h2>
+        <label class="ms-field"><span>${e(t('company'))} *</span><input name="company" required maxlength="120" autocomplete="organization"></label>
+        <label class="ms-field"><span>${e(t('name'))} *</span><input name="name" required maxlength="100" autocomplete="name"></label>
+        <label class="ms-field"><span>${e(t('email_work'))} *</span><input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+        <label class="ms-field"><span>${e(t('phone'))} *</span><input name="phone" type="tel" required maxlength="40" autocomplete="tel"></label>
+        <div class="ms-two">
+          <label class="ms-field"><span>${e(t('country'))} *</span>${select('country', [['Canada', 'Canada'], ['United States', t('usa')], ['Mexico', t('mexico')], ['Other', t('other')]], { required: true })}</label>
+          <label class="ms-field"><span>${e(t('region'))}</span><input name="region" maxlength="60" autocomplete="address-level1"></label>
+        </div>
+        <label class="ms-field"><span>${e(t('city_ship'))}</span><input name="city" maxlength="120" autocomplete="address-level2"></label>
+        <label class="ms-field"><span>${e(t('industry'))}</span>${select('industry', INDUSTRIES.map(k => [t('ind_' + k), t('ind_' + k)]), { empty: '—' })}</label>
+        <label class="ms-field"><span>${e(t('annual_spend'))} *</span>${select('annual_spend', SPEND.map(k => [k, t('spend_' + k)]), { empty: t('choose'), required: true })}</label>
+        <fieldset class="ms-field ms-choices"><legend>${e(t('origin'))}</legend>${radios('origin', [['any', t('origin_any'), t('origin_any_hint')], ['domestic', t('origin_domestic'), t('origin_domestic_hint')], ['offshore', t('origin_offshore'), t('origin_offshore_hint')]], 'any')}</fieldset>
+        <fieldset class="ms-field ms-choices"><legend>${e(t('certs'))}</legend>${CERTS.map(k => `<label class="ms-check"><input type="checkbox" name="certs" value="${k}"> ${e(t('cert_' + k))}</label>`).join('')}</fieldset>
+        <label class="ms-check"><input type="checkbox" name="nda" value="1"> ${e(t('nda'))}</label>
+        <label class="ms-field"><span>${e(t('message'))}</span><textarea name="message" rows="4" maxlength="3000" placeholder="${e(t('message_ph'))}"></textarea></label>
+        <label class="ms-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        <input type="hidden" name="lang" value="${c.lang}">
+        <button class="ms-btn ms-btn--primary ms-btn--block" type="submit">${e(t('send_request'))}</button>
+        <p class="ms-error" data-request-error hidden></p>
+        <p class="ms-hint">${e(t('request_privacy'))}</p>
+        <p class="ms-hint">${e(t('small_orders'))} <a href="https://www.alustock.ca/" rel="noopener">alustock.ca</a></p>
+      </aside>
+    </div>
+  </form>
+  <template data-template="drawing">${drawingLine}</template>
+  <template data-template="product">${productLine}</template>
 </section>`;
 
 	return html(page({ ...c, title: t('request_title'), body, active: 'request' }));
