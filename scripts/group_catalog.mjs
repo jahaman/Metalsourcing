@@ -24,7 +24,7 @@ for (const r of recs) {
 }
 
 const out = {
-	version: '2026-11-28.3',
+	version: '2026-11-28.4',
 	makers: [
 		['extrudex', 'Extrudex', 'https://www.extrudex.com', 'ON'],
 		['canart', 'Can Art Aluminum Extrusion', 'https://www.canart.com', 'ON'],

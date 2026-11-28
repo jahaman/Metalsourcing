@@ -24,8 +24,22 @@ const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link 
 /**
  * Public page shell.
  */
-export function page({ t, lang, title, description = '', body, active = '', query = '' }) {
+export function page({ t, lang, url, title, description = '', body, active = '', query = '', canonical = '', image = '', noindex = false, home = false }) {
 	const other = lang === 'fr' ? 'en' : 'fr';
+	const origin = url ? url.origin : '';
+	const withLang = (path, l) => origin + path + (path.includes('?') ? '&' : '?') + 'lang=' + l;
+	const fullTitle = title ? (home ? title + ' | Metal Sourcing' : title + ' | Metal Sourcing') : 'Metal Sourcing — ' + t('tagline');
+	const desc = description || t('hero_lead');
+	const og = origin + (image || '/og.png');
+	// One URL per language for search engines: the plain URL in English, ?lang=fr in French
+	const seo = canonical ? `<link rel="canonical" href="${e(lang === 'fr' ? withLang(canonical, 'fr') : origin + canonical)}">
+<link rel="alternate" hreflang="en" href="${e(origin + canonical)}">
+<link rel="alternate" hreflang="fr" href="${e(withLang(canonical, 'fr'))}">
+<link rel="alternate" hreflang="x-default" href="${e(origin + canonical)}">` : '';
+	const ld = home ? `<script type="application/ld+json">${JSON.stringify([
+		{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Metal Sourcing', url: origin + '/', logo: origin + '/favicon.svg', parentOrganization: { '@type': 'Organization', name: 'Alummerce Inc.' }, address: { '@type': 'PostalAddress', streetAddress: '6600 Transcanada Hwy, Suite 750', addressLocality: 'Pointe-Claire', addressRegion: 'QC', addressCountry: 'CA' }, areaServed: ['CA', 'US'] },
+		{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Metal Sourcing', url: origin + '/', potentialAction: { '@type': 'SearchAction', target: origin + '/search?q={query}', 'query-input': 'required name=query' } }
+	]).replace(/</g, '\\u003c')}</script>` : '';
 	const nav = [['/catalog', t('nav_catalog'), 'catalog'], ['/library', t('nav_library'), 'library'], ['/custom', t('nav_custom'), 'custom'], ['/resources', t('nav_resources'), 'resources']];
 
 	return `<!doctype html>
@@ -33,8 +47,18 @@ export function page({ t, lang, title, description = '', body, active = '', quer
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(title ? title + ' · Metal Sourcing' : 'Metal Sourcing — ' + t('tagline'))}</title>
-<meta name="description" content="${e(description || t('hero_lead'))}">
+<title>${e(fullTitle)}</title>
+<meta name="description" content="${e(desc)}">
+${noindex ? '<meta name="robots" content="noindex, follow">' : seo}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Metal Sourcing">
+<meta property="og:title" content="${e(title || 'Metal Sourcing')}">
+<meta property="og:description" content="${e(desc)}">
+${canonical ? `<meta property="og:url" content="${e(origin + canonical)}">` : ''}
+<meta property="og:image" content="${e(og)}">
+<meta property="og:locale" content="${lang === 'fr' ? 'fr_CA' : 'en_CA'}">
+<meta name="twitter:card" content="summary_large_image">
+${ld}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${FONTS}
 <link rel="stylesheet" href="/app.css">

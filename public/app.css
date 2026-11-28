@@ -351,3 +351,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ms-item--lib .ms-item__fig img { width: 100%; }
 .ms-lib-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; margin-top: 8px; }
 @media (max-width: 700px) { .ms-lib-fields { grid-template-columns: 1fr; } }
+.ms-libitem { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: start; margin-bottom: 32px; }
+.ms-libitem__img { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; justify-content: center; }
+.ms-libitem__img img { max-width: 100%; height: auto; }
+.ms-libcard__ref { font-weight: 600; color: inherit; }
+@media (max-width: 860px) { .ms-libitem { grid-template-columns: 1fr; } }

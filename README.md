@@ -66,6 +66,15 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 - Customers see our reference (L-0123), the weight and the drawing, and add a profile to their quote request with quantities. The mill and its die number show in the admin (request view; Profiles search by die number).
 - `scripts/jindal_library.py` cuts each drawing out of the catalog PDF into `public/lib/<hash>.png`. The file name is a hash, so the die number isn't in it, and the label and the mill's footer are left out. `data/library.json` is loaded into the `library` table when its `version` changes.
 
+## SEO
+
+- **Titles and descriptions:** each page has a descriptive title and meta description, for example "Aluminum Angle Extrusions: 326 standard sizes" or "Heat sink aluminum extrusion profile L-1362".
+- **Library URLs:** library categories have readable URLs (`/library/heat-sink-electrical-extrusions`), and every library profile has its own page with Product structured data. Old `?cat=` links redirect.
+- **Languages:** English is the plain URL and French is `?lang=fr`. Pages declare their canonical URL and hreflang alternates.
+- **Sitemap and robots:** `/sitemap.xml` lists every public page in both languages. `/robots.txt` is served by the Worker and points to the sitemap; search results and admin are not indexed.
+- **Sharing and home page:** pages carry Open Graph and Twitter tags (`public/og.png`), and the home page has Organization and WebSite (search) structured data.
+- **Metric titles:** metric sections are titled in mm, for example "125 × 38.1 × 2 mm rectangular tube".
+
 ## Local development
 
 ```

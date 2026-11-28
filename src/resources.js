@@ -1,7 +1,7 @@
 /**
  * /resources — choosing an alloy and temper for an extrusion: strength, forming, machining, welding,
  * finishing, corrosion, design. Minimum properties: Aluminum Association, Aluminum Standards and Data,
- * Table 12.1 (same limits as ASTM B221). Ratings: Aluminum Association Table 3.3 (A best … D/E least).
+ * Table 12.1 (same limits as ASTM B221) and Table 16.3 (6101 bus conductor, ASTM B317). Ratings: Aluminum Association Table 3.3 (A best … D/E least).
  */
 import { e, html, page } from './html.js';
 
@@ -18,8 +18,39 @@ const PROPS = [
 	['6105-T5', 38, 35, 8, 'up to 0.500"', '', '', '', ''],
 	['6351-T6', 42, 37, '8–10', 'up to 0.749"', '', '', '', ''],
 	['6082-T6', 45, 38, 8, '0.200–1.000"', 'B', 'C', 'C', 'A'],
+	['6101-T6', 29, 25, '—', '0.125–0.500" · 55% IACS min. (B317)', 'A', 'C', 'C', 'A'],
 	['2024-T3', 57, 42, 10, 'up to 0.249"', 'D', '', '', 'C'],
 	['7075-T6', 78, 70, 7, 'up to 0.249"', 'C', '', '', 'D']
+];
+
+const ASTM = [
+	['B221 / B221M', 'Aluminum and aluminum-alloy extruded bars, rods, wire, profiles and tubes', 'The main specification for extruded shapes: chemistry, tempers, minimum mechanical properties, tolerances by reference to ANSI H35.2.', 'La spécification principale des profilés extrudés : composition, trempes, propriétés minimales, tolérances par renvoi à ANSI H35.2.'],
+	['B308 / B308M', 'Aluminum-alloy 6061-T6 standard structural profiles', 'Aluminum Association standard I-beams, channels, angles and tees in 6061-T6.', 'Poutres en I, profilés en U, cornières et tés standard de l’Aluminum Association en 6061-T6.'],
+	['B429 / B429M', 'Aluminum-alloy extruded structural pipe and tube', 'Structural pipe and tube (railings, frames, columns), including porthole-die tube.', 'Tuyaux et tubes structuraux (garde-corps, cadres, colonnes), y compris tubes extrudés en filière à pont.'],
+	['B241 / B241M', 'Aluminum and aluminum-alloy seamless pipe and seamless extruded tube', 'Seamless tube for pressure, hydraulic or other critical service.', 'Tube sans soudure pour la pression, l’hydraulique ou d’autres usages critiques.'],
+	['B491 / B491M', 'Aluminum and aluminum-alloy extruded round tubes for general-purpose applications', 'Round tube where seamless or structural specifications are not required.', 'Tube rond lorsque les spécifications sans soudure ou structurales ne sont pas requises.'],
+	['B345 / B345M', 'Aluminum and aluminum-alloy seamless pipe and seamless extruded tube for gas and oil transmission and distribution piping systems', 'Seamless pipe and tube for gas and oil piping.', 'Tuyaux et tubes sans soudure pour la distribution de gaz et de pétrole.'],
+	['B317 / B317M', 'Aluminum-alloy extruded bar, rod, tube, pipe, structural profiles and profiles for electrical purposes (bus conductor)', '6101 bus conductor: strength and minimum electrical conductivity by temper.', 'Conducteurs omnibus en 6101 : résistance et conductivité électrique minimale par trempe.'],
+	['B807 / B807M', 'Extrusion press solution heat treatment for aluminum alloys', 'How press quenching may replace separate solution heat treatment (T5/T6 from the press).', 'Conditions dans lesquelles la trempe à la presse remplace la mise en solution séparée (T5/T6 à la presse).'],
+	['B918 / B918M', 'Heat treatment of wrought aluminum alloys', 'Furnace solution heat treatment and aging practice when tempers are produced off the press.', 'Mise en solution en four et vieillissement lorsque les trempes ne sont pas obtenues à la presse.'],
+	['B557 / B557M', 'Tension testing wrought and cast aluminum- and magnesium-alloy products', 'How the tensile, yield and elongation values on a mill certificate are tested.', 'Méthode d’essai des valeurs de traction, de limite élastique et d’allongement du certificat d’usine.'],
+	['B647', 'Indentation hardness of aluminum alloys by means of a Webster hardness gage', 'The quick Webster hardness check used on the shop floor to verify temper.', 'Contrôle rapide de dureté Webster utilisé en atelier pour vérifier la trempe.'],
+	['E10 / E18', 'Brinell / Rockwell hardness of metallic materials', 'Laboratory hardness tests sometimes called up on drawings.', 'Essais de dureté en laboratoire parfois exigés sur les plans.'],
+	['E1251', 'Analysis of aluminum and aluminum alloys by spark atomic emission spectrometry', 'How the chemistry on the mill certificate is measured.', 'Méthode de mesure de la composition indiquée sur le certificat d’usine.'],
+	['B594', 'Ultrasonic inspection of aluminum-alloy wrought products', 'Ultrasonic inspection for aerospace and other critical parts.', 'Contrôle par ultrasons pour l’aérospatiale et d’autres pièces critiques.'],
+	['B580', 'Anodic oxide coatings on aluminum', 'Anodizing classes and thicknesses for appearance and protection (with B137 coating mass and B244 thickness).', 'Classes et épaisseurs d’anodisation pour l’aspect et la protection (avec B137 masse et B244 épaisseur).'],
+	['B117', 'Operating salt spray (fog) apparatus', 'Salt-spray corrosion test often specified for coated or anodized parts.', 'Essai au brouillard salin souvent exigé pour les pièces peintes ou anodisées.'],
+	['B660', 'Packaging/packing of aluminum and magnesium products', 'Packing for shipment: interleaving, boxes, bundles, export crates.', 'Emballage pour l’expédition : intercalaires, boîtes, ballots, caisses d’exportation.'],
+	['B666 / B666M', 'Identification marking of aluminum and magnesium products', 'Alloy, temper, specification and lot marking on bars and bundles.', 'Marquage de l’alliage, de la trempe, de la spécification et du lot sur les barres et ballots.'],
+	['B881', 'Terminology relating to aluminum- and magnesium-alloy products', 'Definitions used in all of the above (profile, hollow, semi-hollow, lot…).', 'Définitions utilisées dans toutes ces normes (profilé, creux, semi-creux, lot…).']
+];
+
+const RELATED = [
+	['ANSI H35.1 / H35.1M', 'Alloy and temper designation systems for aluminum', 'Le système de désignation des alliages et des trempes'],
+	['ANSI H35.2 / H35.2M', 'Dimensional tolerances for aluminum mill products', 'Tolérances dimensionnelles des produits d’aluminium'],
+	['Aluminum Design Manual', 'Structural design of aluminum, including welded strengths', 'Calcul des structures en aluminium, y compris les résistances soudées'],
+	['AAMA 611 / 2603 / 2604 / 2605', 'Architectural anodized and organic (paint, powder) coatings', 'Anodisation et revêtements organiques architecturaux (peinture, poudre)'],
+	['CSA S157', 'Strength design in aluminum (Canada)', 'Calcul de la résistance des structures en aluminium (Canada)']
 ];
 
 const T = {
@@ -34,6 +65,7 @@ const T = {
 			['6005A / 6105', 'Structural hollows, trailer and truck parts, platforms, solar racking.', 'About the strength of 6061-T6, but extrudes more easily in thin walls and hollows.'],
 			['6351 / 6082', 'Heavier structural sections, cranes, scaffolding, metric (European) designs.', 'A little stronger than 6061-T6. 6082 is the usual European structural alloy.'],
 			['6463', 'Bright decorative trim.', 'A purer 6063 made to take a bright anodized or polished finish.'],
+			['6101', 'Bus bar, busway, switchgear and other electrical conductors.', 'High electrical conductivity (55–59.5% IACS depending on temper) with useful strength; T6 for strength, T61/T63/T64/T65 trade strength for conductivity. Ordered to ASTM B317.'],
 			['6262, 2011', 'Screw-machine and high-volume machined parts.', 'Free-machining alloys: small chips, good tool life. Ask before welding.'],
 			['7075', 'Aerospace, tooling, highly loaded parts.', 'Twice the strength of 6061-T6. Not suitable for fusion welding and needs protection against corrosion.']
 		],
@@ -87,6 +119,10 @@ const T = {
 			'2xxx and 7xxx need protection (anodizing, paint or cladding) in outdoor or wet service. Choose 7075-T73 where stress-corrosion cracking is a risk.',
 			'Isolate aluminum from steel, copper and stainless with washers, tape or coatings to avoid galvanic corrosion in wet conditions.'
 		],
+		astm: 'ASTM and other standards',
+		astm_note: 'Standards that apply to extruded aluminum. Put the specification, alloy and temper on your drawing or purchase order (for example "ASTM B221, 6063-T52"); mill certificates report against it. Titles are abbreviated; check the current edition on astm.org.',
+		astm_cols: ['Standard', 'Covers', 'When it applies'],
+		related: 'Related standards',
 		design: 'Designing an extrusion',
 		design_items: [
 			'A standard die costs nothing extra; a new custom die is a one-time charge, usually modest for simple shapes.',
@@ -99,7 +135,9 @@ const T = {
 		link_rows: [
 			['https://www.aluminum.org/sites/default/files/2022-12/Table_12.1.pdf', 'Aluminum Association — mechanical property limits for extrusions (Table 12.1)'],
 			['https://www.aluminum.org/sites/default/files/2022-12/Table_3.3.pdf', 'Aluminum Association — comparative characteristics: corrosion, forming, machining, welding (Table 3.3)'],
+			['https://aluminum.org/sites/default/files/2022-12/Table_16.3.pdf', 'Aluminum Association — 6101 bus conductor properties and conductivity (Table 16.3)'],
 			['https://store.astm.org/b0221-12.html', 'ASTM B221 — aluminum alloy extruded bars, rods, wire, profiles and tubes'],
+			['https://store.astm.org/b0317_b0317m-23.html', 'ASTM B317 — extruded bus conductor (6101)'],
 			['https://www.anodizing.org/alloy-temper', 'Aluminum Anodizers Council — alloy and temper for anodizing'],
 			['https://aec.org/', 'Aluminum Extruders Council — design guides and extrusion basics']
 		],
@@ -117,6 +155,7 @@ const T = {
 			['6005A / 6105', 'Profilés creux structuraux, remorques, camions, plateformes, supports solaires.', 'Résistance proche du 6061-T6, mais s’extrude plus facilement en parois minces et en creux.'],
 			['6351 / 6082', 'Sections structurales plus lourdes, grues, échafaudages, conceptions métriques (européennes).', 'Un peu plus résistant que le 6061-T6. Le 6082 est l’alliage structural européen courant.'],
 			['6463', 'Moulures décoratives brillantes.', 'Un 6063 plus pur, conçu pour un fini anodisé ou poli brillant.'],
+			['6101', 'Barres omnibus, canalisations, appareillage et autres conducteurs électriques.', 'Haute conductivité électrique (55 à 59,5 % IACS selon la trempe) avec une bonne résistance ; T6 pour la résistance, T61/T63/T64/T65 échangent de la résistance contre de la conductivité. Commandé selon ASTM B317.'],
 			['6262, 2011', 'Décolletage et pièces usinées en grande série.', 'Alliages de décolletage : copeaux courts, bonne durée des outils. Demandez avant de souder.'],
 			['7075', 'Aéronautique, outillage, pièces très sollicitées.', 'Deux fois la résistance du 6061-T6. Ne convient pas au soudage par fusion et doit être protégé contre la corrosion.']
 		],
@@ -170,6 +209,10 @@ const T = {
 			'Les 2xxx et 7xxx doivent être protégés (anodisation, peinture ou placage) à l’extérieur ou en milieu humide. Choisissez le 7075-T73 s’il y a un risque de corrosion sous tension.',
 			'Isolez l’aluminium de l’acier, du cuivre et de l’inox (rondelles, ruban, revêtement) pour éviter la corrosion galvanique en milieu humide.'
 		],
+		astm: 'Normes ASTM et autres',
+		astm_note: 'Normes applicables à l’aluminium extrudé. Indiquez la spécification, l’alliage et la trempe sur votre plan ou bon de commande (par exemple « ASTM B221, 6063-T52 ») ; les certificats d’usine s’y rapportent. Titres abrégés, en anglais ; vérifiez l’édition en vigueur sur astm.org.',
+		astm_cols: ['Norme', 'Objet', 'Quand elle s’applique'],
+		related: 'Normes connexes',
 		design: 'Concevoir un profilé',
 		design_items: [
 			'Une filière standard ne coûte rien de plus ; une nouvelle filière sur mesure est un coût unique, souvent modeste pour une forme simple.',
@@ -182,7 +225,9 @@ const T = {
 		link_rows: [
 			['https://www.aluminum.org/sites/default/files/2022-12/Table_12.1.pdf', 'Aluminum Association — limites de propriétés mécaniques des profilés (tableau 12.1)'],
 			['https://www.aluminum.org/sites/default/files/2022-12/Table_3.3.pdf', 'Aluminum Association — caractéristiques comparées : corrosion, formage, usinage, soudage (tableau 3.3)'],
+			['https://aluminum.org/sites/default/files/2022-12/Table_16.3.pdf', 'Aluminum Association — propriétés et conductivité du 6101 pour conducteurs (tableau 16.3)'],
 			['https://store.astm.org/b0221-12.html', 'ASTM B221 — barres, tiges, fils, profilés et tubes extrudés en alliage d’aluminium'],
+			['https://store.astm.org/b0317_b0317m-23.html', 'ASTM B317 — conducteurs omnibus extrudés (6101)'],
 			['https://www.anodizing.org/alloy-temper', 'Aluminum Anodizers Council — alliage et trempe pour l’anodisation'],
 			['https://aec.org/', 'Aluminum Extruders Council — guides de conception et notions d’extrusion']
 		],
@@ -204,6 +249,8 @@ export async function resourcesPage(c) {
 		['finish', list(r.finish_items)],
 		['corrosion', list(r.corrosion_items)],
 		['design', list(r.design_items)],
+		['astm', `<p class="ms-hint">${e(r.astm_note)}</p><div class="ms-table-wrap"><table class="ms-table ms-res__astm"><thead><tr>${r.astm_cols.map(h => `<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${ASTM.map(([n, title, en, fr]) => `<tr><th class="ms-mono">ASTM ${e(n)}</th><td>${e(title)}</td><td>${e(c.lang === 'fr' ? fr : en)}</td></tr>`).join('')}</tbody></table></div>
+<h3>${e(r.related)}</h3><table class="ms-table"><tbody>${RELATED.map(([n, en, fr]) => `<tr><th class="ms-mono">${e(n)}</th><td>${e(c.lang === 'fr' ? fr : en)}</td></tr>`).join('')}</tbody></table>`],
 		['links', `<ul class="ms-res__list">${r.link_rows.map(([href, label]) => `<li><a href="${href}" rel="noopener" target="_blank">${e(label)}</a></li>`).join('')}</ul>`]
 	];
 
@@ -217,5 +264,5 @@ export async function resourcesPage(c) {
   <p class="ms-res__cta">${e(r.cta)} <a class="ms-btn ms-btn--primary" href="/catalog">${e(c.t('nav_catalog'))}</a> <a class="ms-btn" href="/custom">${e(c.t('nav_custom'))}</a></p>
 </section>`;
 
-	return html(page({ ...c, title: r.title, description: r.lead, body, active: 'resources' }));
+	return html(page({ ...c, title: c.t('seo_resources_title'), description: r.lead, canonical: '/resources', body, active: 'resources' }));
 }

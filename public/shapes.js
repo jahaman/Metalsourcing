@@ -19,7 +19,7 @@ export const SHAPES = {
 			{ from: [0, 0], to: [d.b, 0], side: 'bottom', label: d.b },
 			{ from: [d.b, 0], to: [d.b, d.t], side: 'right', label: d.t }
 		],
-		title: d => `${f(d.a)} × ${f(d.b)} × ${f(d.t)} angle`
+		title: d => `${u(d.a)} × ${u(d.b)} × ${u(d.t)} angle`
 	},
 	channel: {
 		name: 'Channel', name_fr: 'Profilé en U',
@@ -34,7 +34,7 @@ export const SHAPES = {
 			{ from: [0, d.h / 2], to: [d.tw, d.h / 2], side: 'inside', label: d.tw },
 			{ from: [d.b, 0], to: [d.b, d.tf], side: 'right', label: d.tf }
 		],
-		title: d => `${f(d.h)} × ${f(d.b)} channel`
+		title: d => `${u(d.h)} × ${u(d.b)} channel`
 	},
 	tee: {
 		name: 'Tee', name_fr: 'Té',
@@ -52,7 +52,7 @@ export const SHAPES = {
 			{ from: [d.b, d.h - d.tf], to: [d.b, d.h], side: 'right', label: d.tf },
 			{ from: [(d.b - d.tw) / 2, d.h / 3], to: [(d.b + d.tw) / 2, d.h / 3], side: 'inside', label: d.tw }
 		],
-		title: d => d.tf === d.tw ? `${f(d.b)} × ${f(d.h)} × ${f(d.tf)} tee` : `${f(d.b)} × ${f(d.h)} tee`
+		title: d => d.tf === d.tw ? `${u(d.b)} × ${u(d.h)} × ${u(d.tf)} tee` : `${u(d.b)} × ${u(d.h)} tee`
 	},
 	ibeam: {
 		name: 'I-beam', name_fr: 'Poutre en I',
@@ -70,7 +70,7 @@ export const SHAPES = {
 			{ from: [(d.b - d.tw) / 2, d.h / 2], to: [(d.b + d.tw) / 2, d.h / 2], side: 'inside', label: d.tw },
 			{ from: [d.b, 0], to: [d.b, d.tf], side: 'right', label: d.tf }
 		],
-		title: d => `${f(d.h)} × ${f(d.b)} I-beam`
+		title: d => `${u(d.h)} × ${u(d.b)} I-beam`
 	},
 	zbar: {
 		name: 'Z-bar', name_fr: 'Profilé en Z',
@@ -84,7 +84,7 @@ export const SHAPES = {
 			{ from: [2 * d.b - d.t, 0], to: [2 * d.b - d.t, d.h], side: 'right', label: d.h },
 			{ from: [0, 0], to: [0, d.t], side: 'left', label: d.t }
 		],
-		title: d => `${f(d.h)} × ${f(d.b)} × ${f(d.t)} Z-bar`
+		title: d => `${u(d.h)} × ${u(d.b)} × ${u(d.t)} Z-bar`
 	},
 	flat: {
 		name: 'Flat bar', name_fr: 'Barre plate',
@@ -97,7 +97,7 @@ export const SHAPES = {
 			{ from: [0, d.t], to: [d.w, d.t], side: 'top', label: d.w },
 			{ from: [d.w, 0], to: [d.w, d.t], side: 'right', label: d.t }
 		],
-		title: d => `${f(d.t)} × ${f(d.w)} flat bar`
+		title: d => `${u(d.t)} × ${u(d.w)} flat bar`
 	},
 	squarebar: {
 		name: 'Square bar', name_fr: 'Barre carrée',
@@ -107,7 +107,7 @@ export const SHAPES = {
 		area: d => d.a * d.a - 4 * (1 - Math.PI / 4) * (d.r || 0) ** 2,
 		outline: d => [rect(0, 0, d.a, d.a, d.r)],
 		dims: d => [{ from: [0, d.a], to: [d.a, d.a], side: 'top', label: d.a }],
-		title: d => `${f(d.a)} square bar`
+		title: d => `${u(d.a)} square bar`
 	},
 	roundbar: {
 		name: 'Round bar', name_fr: 'Barre ronde',
@@ -117,7 +117,7 @@ export const SHAPES = {
 		circles: d => [{ cx: d.d / 2, cy: d.d / 2, r: d.d / 2 }],
 		box: d => [d.d, d.d],
 		dims: d => [{ from: [0, d.d], to: [d.d, d.d], side: 'top', label: d.d, prefix: 'Ø' }],
-		title: d => `Ø${f(d.d)} round bar`
+		title: d => `Ø${u(d.d)} round bar`
 	},
 	hexbar: {
 		name: 'Hex bar', name_fr: 'Barre hexagonale',
@@ -129,7 +129,7 @@ export const SHAPES = {
 			return [[[s / 2, 0], [w - s / 2, 0], [w, d.af / 2], [w - s / 2, d.af], [s / 2, d.af], [0, d.af / 2]]];
 		},
 		dims: d => [{ from: [0, 0], to: [0, d.af], side: 'left', label: d.af }],
-		title: d => `${f(d.af)} hex bar`
+		title: d => `${u(d.af)} hex bar`
 	},
 	roundtube: {
 		name: 'Round tube', name_fr: 'Tube rond',
@@ -142,7 +142,7 @@ export const SHAPES = {
 			{ from: [0, d.od], to: [d.od, d.od], side: 'top', label: d.od, prefix: 'Ø' },
 			{ from: [d.od, d.od / 2], to: [d.od - d.wall, d.od / 2], side: 'inside', label: d.wall }
 		],
-		title: d => `Ø${f(d.od)} × ${f(d.wall)} round tube`
+		title: d => `Ø${u(d.od)} × ${u(d.wall)} round tube`
 	},
 	squaretube: {
 		name: 'Square tube', name_fr: 'Tube carré',
@@ -155,7 +155,7 @@ export const SHAPES = {
 			{ from: [0, d.a], to: [d.a, d.a], side: 'top', label: d.a },
 			{ from: [d.a - d.wall, d.a / 2], to: [d.a, d.a / 2], side: 'inside', label: d.wall }
 		],
-		title: d => `${f(d.a)} × ${f(d.a)} × ${f(d.wall)} square tube`
+		title: d => `${u(d.a)} × ${u(d.a)} × ${u(d.wall)} square tube`
 	},
 	recttube: {
 		name: 'Rectangular tube', name_fr: 'Tube rectangulaire',
@@ -169,7 +169,7 @@ export const SHAPES = {
 			{ from: [0, 0], to: [0, d.b], side: 'left', label: d.b },
 			{ from: [d.a - d.wall, d.b / 2], to: [d.a, d.b / 2], side: 'inside', label: d.wall }
 		],
-		title: d => `${f(d.a)} × ${f(d.b)} × ${f(d.wall)} rectangular tube`
+		title: d => `${u(d.a)} × ${u(d.b)} × ${u(d.wall)} rectangular tube`
 	}
 };
 
@@ -304,8 +304,28 @@ export function weightPerFoot(shape, dims) {
 	return SHAPES[shape].area(dims) * DENSITY.aluminum * 12;
 }
 
+// Titles in mm for metric sections (sizes that are round in mm but not in inches), inches otherwise
+let unitMode = 'in';
+const u = v => unitMode === 'mm' ? String(Math.round(v * 25.4 * 100) / 100) : f(v);
+
+export function isMetric(shape, dims) {
+	const values = SHAPES[shape].params.map(([k]) => dims[k]);
+	// Inch error: 0 for sizes written with 3 decimals (0.145") or on a 1/64" grid; mm error: distance to a 0.05 mm grid
+	const inchErr = v => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6 ? 0 : Math.abs(v - Math.round(v * 64) / 64);
+	const mmErr = v => Math.abs(v * 25.4 - Math.round(v * 25.4 * 20) / 20) / 25.4;
+
+	return values.some(v => mmErr(v) < 0.0002 && mmErr(v) * 3 < inchErr(v));
+}
+
 export function title(shape, dims) {
-	return SHAPES[shape].title(dims);
+	unitMode = isMetric(shape, dims) ? 'mm' : 'in';
+
+	try {
+		const text = SHAPES[shape].title(dims);
+		return unitMode === 'mm' ? text.replace(/(\d)(?!.*\d)/, '$1 mm') : text;
+	} finally {
+		unitMode = 'in';
+	}
 }
 
 // Key for exact duplicates: shape + dims rounded to a thousandth

@@ -1,7 +1,7 @@
 import { SHAPES, drawing, f, trim } from '../public/shapes.js';
 import { e, html, page } from './html.js';
 import { resourcesPage } from './resources.js';
-import { libraryPage } from './library.js';
+import { libraryPage, SLUGS, libUrl } from './library.js';
 import { ACCEPT, MAX_FILE, MAX_FILES } from './files.js';
 import { PRODUCTS, SPEND, CERTS } from './api.js';
 
@@ -28,7 +28,9 @@ export async function handle(request, c) {
 	if (path === '/custom') return custom(c);
 	if (path === '/request') return requestPage(c);
 	if (path === '/resources') return resourcesPage(c);
-	if (path === '/library') return libraryPage(c);
+	if (path === '/library' || path.startsWith('/library/')) return libraryPage(c);
+	if (path === '/sitemap.xml') return sitemap(c);
+	if (path === '/robots.txt') return robots(c);
 
 	const m = path.match(/^\/p\/(\d+)(?:-[\w-]*)?$/);
 
@@ -81,6 +83,28 @@ export function dieTable(c, shape, profiles, admin = null) {
 
 	return `<div class="ms-dietable-wrap"><table class="ms-table ms-dietable"><thead><tr><th></th>${params.map(([, label]) => `<th class="ms-num">${e(label)}</th>`).join('')}<th class="ms-num">${e(t('lbft'))}</th>${heads}<th></th></tr></thead>
 <tbody>${rows || `<tr><td colspan="9">${e(t('no_results'))}</td></tr>`}</tbody></table></div>`;
+}
+
+/* ------------------------------------------------------------------ sitemap, robots */
+
+async function sitemap(c) {
+	const db = c.env.DB;
+	const origin = c.url.origin;
+	const paths = ['/', '/catalog', '/library', '/custom', '/request', '/resources']
+		.concat(Object.keys(SHAPES).map(k => `/catalog?shape=${k}`))
+		.concat(Object.values(SLUGS).map(s => `/library/${s}`));
+	const profiles = (await db.prepare(`SELECT id, title FROM profiles WHERE status = 'public' ORDER BY id`).all()).results.map(p => profileUrl(p));
+	const lib = (await db.prepare(`SELECT id, category FROM library WHERE active = 1 ORDER BY id`).all()).results.map(r => libUrl(r.category, r.id));
+	const esc = u => u.replace(/&/g, '&amp;');
+	const urls = paths.concat(profiles, lib).map(p => `<url><loc>${esc(origin + p)}</loc><xhtml:link rel="alternate" hreflang="en" href="${esc(origin + p + (p.includes('?') ? '&' : '?') + 'lang=en')}"/><xhtml:link rel="alternate" hreflang="fr" href="${esc(origin + p + (p.includes('?') ? '&' : '?') + 'lang=fr')}"/></url>`);
+
+	return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>`, {
+		headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }
+	});
+}
+
+function robots(c) {
+	return new Response(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /search\n\nSitemap: ${c.url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
 
 /* ------------------------------------------------------------------ home */
@@ -137,7 +161,7 @@ async function home(c) {
   </div>
 </section>`;
 
-	return html(page({ ...c, title: '', body }));
+	return html(page({ ...c, title: t('seo_home_title'), description: t('seo_home_desc'), canonical: '/', body, home: true }));
 }
 
 /* ------------------------------------------------------------------ catalog */
@@ -176,7 +200,12 @@ async function catalog(c) {
   <p class="ms-hint">${e(t('sample_note'))} <a href="/custom${shape ? '?shape=' + shape : ''}">${e(t('nav_custom'))} →</a></p>
 </section>`;
 
-	return html(page({ ...c, title: shape ? shapeName(c, shape) : t('nav_catalog'), body, active: 'catalog' }));
+	const totalSizes = Object.values(counts).reduce((a, b) => a + b, 0);
+	const plural = shape ? (c.lang === 'fr' ? SHAPES[shape].name_fr : SHAPES[shape].name) : '';
+	const seoTitle = shape ? t('seo_shape_title', plural, counts[shape] || 0) : t('seo_catalog_title');
+	const seoDesc = shape ? t('seo_shape_desc', counts[shape] || 0, plural.toLowerCase()) : t('seo_catalog_desc', totalSizes.toLocaleString(c.lang === 'fr' ? 'fr-CA' : 'en-CA'));
+
+	return html(page({ ...c, title: seoTitle, description: seoDesc, canonical: shape ? `/catalog?shape=${shape}` : '/catalog', body, active: 'catalog' }));
 }
 
 async function searchPage(c) {
@@ -192,7 +221,7 @@ async function searchPage(c) {
   <p><a class="ms-btn" href="/custom${shape ? '?shape=' + shape : ''}">${e(t('hero_cta_custom'))}</a></p>
 </section>`;
 
-	return html(page({ ...c, title: t('results_for', q), body, query: q }));
+	return html(page({ ...c, title: t('results_for', q), body, query: q, noindex: true }));
 }
 
 /* ------------------------------------------------------------------ profile */
@@ -266,7 +295,9 @@ async function profilePage(c, id) {
   </div>
 </section>`;
 
-	return html(page({ ...c, title: p.title, description: `${p.title} — ${mills === 1 ? t('available_from_1') : t('available_from', mills)}`, body, active: 'catalog' }));
+	const name = p.title.replace(/["″]/g, '"');
+
+	return html(page({ ...c, title: t('seo_profile_title', name), description: t('seo_profile_desc', name, trim(p.weight.toFixed(3)), trim((p.weight * 1.48816).toFixed(3)), mills ? (mills === 1 ? t('available_from_1') : t('available_from', mills)) : t('matches_none')), canonical: profileUrl(p), noindex: p.status !== 'public', body, active: 'catalog' }));
 }
 
 /* ------------------------------------------------------------------ custom builder */
@@ -291,7 +322,7 @@ async function custom(c) {
   ${specForm(c, opts, JSON.stringify({ custom: true })).replace('class="ms-spec"', 'class="ms-spec ms-spec--custom"').replace(e(t('add_request')), e(t('save_custom')))}
 </section>`;
 
-	return html(page({ ...c, title: t('custom_title'), body, active: 'custom' }));
+	return html(page({ ...c, title: t('seo_custom_title'), description: t('seo_custom_desc'), canonical: '/custom', body, active: 'custom' }));
 }
 
 /* ------------------------------------------------------------------ request list */
@@ -392,5 +423,5 @@ async function requestPage(c) {
   <template data-template="product">${productLine}</template>
 </section>`;
 
-	return html(page({ ...c, title: t('request_title'), body, active: 'request' }));
+	return html(page({ ...c, title: t('seo_request_title'), description: t('seo_request_desc'), canonical: '/request', body, active: 'request' }));
 }

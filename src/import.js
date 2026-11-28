@@ -124,7 +124,17 @@ export async function loadCatalog(db, { force = false } = {}) {
 
 		await db.prepare(`DELETE FROM profiles WHERE source = 'catalog' AND status = 'public' AND id NOT IN (SELECT profile_id FROM dies)`).run();
 
-		return await importDies(db, items);
+		const result = await importDies(db, items);
+
+		// Titles follow the current wording (e.g. metric sections titled in mm)
+		const rows = (await db.prepare(`SELECT id, shape, dims, title FROM profiles WHERE status = 'public'`).all()).results;
+		const changed = rows.map(r => [r.id, SHAPES[r.shape] ? title(r.shape, JSON.parse(r.dims)) : r.title, r.title]).filter(([, next, prev]) => next !== prev);
+
+		for (const part of chunks(changed, 150)) {
+			await db.prepare(`UPDATE profiles SET title = CASE id ${part.map(([id, next]) => `WHEN ${Number(id)} THEN ${sql(next)}`).join(' ')} END WHERE id IN (${part.map(([id]) => Number(id)).join(',')})`).run();
+		}
+
+		return result;
 	} catch (error) {
 		await db.prepare(`DELETE FROM meta WHERE key = 'catalog'`).run();
 		throw error;

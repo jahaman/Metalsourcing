@@ -6,7 +6,7 @@
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
-		"run_worker_first": ["/", "/catalog", "/search", "/custom", "/request", "/p/*", "/admin", "/admin/*", "/api/*"]
+		"run_worker_first": ["/", "/catalog", "/search", "/custom", "/request", "/resources", "/library", "/library/*", "/p/*", "/admin", "/admin/*", "/api/*", "/robots.txt", "/sitemap.xml"]
 	},
 	// The database is created on the first deploy (no ID needed) and its tables on the first request.
 	"d1_databases": [

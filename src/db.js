@@ -4,7 +4,7 @@
 import { normalize, weightPerFoot, title, dimKey } from '../public/shapes.js';
 import { loadCatalog, loadLibrary } from './import.js';
 
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -139,7 +139,7 @@ const MANUFACTURERS = [
 ];
 
 const OPTIONS = {
-	alloy: ['6063-T5', '6063-T52', '6063-T6', '6061-T6', '6005A-T61', '6082-T6'],
+	alloy: ['6063-T5', '6063-T52', '6063-T6', '6061-T6', '6005A-T61', '6082-T6', '6101-T6'],
 	finish: ['Mill finish', 'Clear anodized', 'Black anodized', 'Bronze anodized', 'Powder coat (RAL on request)'],
 	length: ["12'", "16'", "20'", "24'", 'Cut to length']
 };
@@ -157,6 +157,9 @@ export function ensureSchema(db) {
 
 			if (version !== SCHEMA_VERSION) {
 				await db.batch(SCHEMA.map(sql => db.prepare(sql)));
+
+				// v4: 6101-T6 (bus conductor) in the alloy list of existing databases
+				await db.prepare(`INSERT INTO options (kind, label, sort) SELECT 'alloy', '6101-T6', 6 WHERE EXISTS (SELECT 1 FROM options) AND NOT EXISTS (SELECT 1 FROM options WHERE kind = 'alloy' AND label = '6101-T6')`).run().catch(() => {});
 
 				for (const [table, column, type] of COLUMNS) {
 					await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run().catch(() => {});
