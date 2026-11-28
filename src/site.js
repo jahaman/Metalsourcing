@@ -132,10 +132,11 @@ async function catalog(c) {
 			byProfile.set(key, (byProfile.get(key) || []).concat(d.die_number));
 		}
 
-		const params = SHAPES[shape].params;
+		// Corner radius columns only when some profile of this shape has one
+		const params = SHAPES[shape].params.concat((SHAPES[shape].radii || []).filter(([k]) => profiles.some(p => p.dims[k] > 0)));
 		const rows = profiles.map(p => `<tr>
   <td class="ms-dietable__fig"><a href="${profileUrl(p)}" aria-label="${e(p.title)}">${drawing(p.shape, p.dims, { compact: true, size: 44 })}</a></td>
-  ${params.map(([k]) => `<td class="ms-num">${f(p.dims[k])}</td>`).join('')}
+  ${params.map(([k]) => `<td class="ms-num">${p.dims[k] > 0 ? f(p.dims[k]) : '<span class="ms-muted">—</span>'}</td>`).join('')}
   <td class="ms-num">${trim(p.weight.toFixed(3))}</td>
   ${makers.map(m => `<td class="ms-mono">${(byProfile.get(p.id + ':' + m.id) || []).map(e).join('<br>') || '<span class="ms-muted">—</span>'}</td>`).join('')}
   <td><a href="${profileUrl(p)}">${e(t('details'))} →</a></td>
@@ -204,7 +205,7 @@ async function profilePage(c, id) {
 
 	const opts = await options(c.env.DB);
 	const def = SHAPES[p.shape];
-	const dims = def.params.map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
+	const dims = def.params.concat((def.radii || []).filter(([k]) => p.dims[k] > 0)).map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
 	const dies = p.dies.length ? `<table class="ms-table"><thead><tr><th>${e(t('mills'))}</th><th>${e(t('die_number'))}</th></tr></thead><tbody>${p.dies.map(d => `<tr><td>${e(d.maker)}</td><td class="ms-mono">${e(d.die_number)}${d.notes ? `<br><small class="ms-muted">${e(d.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`
 		: `<p class="ms-hint">${e(t('matches_none'))}</p>`;
 	const item = JSON.stringify({ profile_id: p.id, shape: p.shape, dims: p.dims, title: p.title });

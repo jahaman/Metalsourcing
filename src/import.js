@@ -1,9 +1,10 @@
 /**
  * Loading die lists: the standard catalogs shipped in data/catalog.json (loaded once per version),
  * and lists pasted in the admin for any extruder. A die joins an existing public profile when every
- * dimension is within 0.002" (e.g. 3/16" listed as 0.187, 0.188 or 4.78 mm); otherwise it creates one.
+ * dimension and corner radius is within 0.002" (e.g. 3/16" listed as 0.187, 0.188 or 4.78 mm); otherwise
+ * it creates one.
  */
-import { SHAPES, normalize, dimKey, title, weightPerFoot } from '../public/shapes.js';
+import { SHAPES, normalize, dimKey, title, weightPerFoot, allKeys } from '../public/shapes.js';
 import CATALOG from '../data/catalog.json';
 
 const TOLERANCE = 0.0021;
@@ -45,8 +46,9 @@ export async function importDies(db, items) {
 			continue;
 		}
 
-		const keys = SHAPES[item.shape].params.map(([k]) => k);
-		const near = p => p.shape === item.shape && keys.every(k => Math.abs(canonical(p.shape, p.dims)[k] - dims[k]) <= TOLERANCE);
+		// Same size and the same corner radii (none = sharp corners)
+		const keys = allKeys(item.shape);
+		const near = p => p.shape === item.shape && keys.every(k => Math.abs((canonical(p.shape, p.dims)[k] || 0) - (dims[k] || 0)) <= TOLERANCE);
 		let ref = existing.find(near);
 
 		if (ref) {
@@ -113,6 +115,14 @@ export async function loadCatalog(db, { force = false } = {}) {
 			}
 		}
 
+		// A new version replaces the dies of the previous one (they may now belong to another profile);
+		// dies added by hand or by a pasted list stay, and so do profiles that still have dies
+		for (const part of chunks(items, 300)) {
+			await db.prepare(`DELETE FROM dies WHERE (manufacturer_id, die_number) IN (VALUES ${part.map(i => `(${Number(i.maker_id)}, ${sql(i.die)})`).join(', ')})`).run();
+		}
+
+		await db.prepare(`DELETE FROM profiles WHERE source = 'catalog' AND status = 'public' AND id NOT IN (SELECT profile_id FROM dies)`).run();
+
 		return await importDies(db, items);
 	} catch (error) {
 		await db.prepare(`DELETE FROM meta WHERE key = 'catalog'`).run();
@@ -146,7 +156,7 @@ export function parseDieList(text) {
 		const shape = SHAPE_ALIASES[(cells[col('shape')] || '').toLowerCase().replace(/[\s_-]+/g, '')] || (cells[col('shape')] || '').toLowerCase();
 		const dims = {};
 
-		for (const [key] of SHAPES[shape]?.params || []) {
+		for (const [key] of (SHAPES[shape]?.params || []).concat(SHAPES[shape]?.radii || [])) {
 			const i = col(key);
 			let v = i >= 0 ? cells[i] : '';
 

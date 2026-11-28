@@ -230,7 +230,8 @@ async function profileEdit(db, id, flash, url) {
 	const shapeField = p ? `<p><b>${e(SHAPES[shape].name)}</b> <input type="hidden" name="shape" value="${shape}"></p>`
 		: `<label class="ms-field"><span>Shape</span><select name="shape" onchange="location='/admin/profiles/new?shape='+this.value">${Object.entries(SHAPES).map(([k, d]) => `<option value="${k}"${k === shape ? ' selected' : ''}>${d.name}</option>`).join('')}</select></label>`;
 
-	const dimFields = SHAPES[shape].params.map(([k, label]) => `<label class="ms-field"><span>${e(label)} (in)</span><input name="dim_${k}" value="${p ? trim(p.dims[k]) : ''}" required inputmode="decimal" placeholder="e.g. 1-1/2 or 0.125"></label>`).join('');
+	const dimFields = SHAPES[shape].params.map(([k, label]) => `<label class="ms-field"><span>${e(label)} (in)</span><input name="dim_${k}" value="${p ? trim(p.dims[k]) : ''}" required inputmode="decimal" placeholder="e.g. 1-1/2 or 0.125"></label>`).join('')
+		+ (SHAPES[shape].radii || []).map(([k, label]) => `<label class="ms-field"><span>${e(label)} (in, optional)</span><input name="dim_${k}" value="${p && p.dims[k] ? trim(p.dims[k]) : ''}" inputmode="decimal" placeholder="sharp corner"></label>`).join('');
 
 	const dies = p ? `<section class="ms-panel">
   <h2>Die numbers</h2>
@@ -272,7 +273,7 @@ async function profileSave(db, request, id) {
 	const shape = SHAPES[data.shape] ? data.shape : null;
 	const raw = {};
 
-	for (const [k] of SHAPES[shape || 'angle'].params) raw[k] = data['dim_' + k];
+	for (const [k] of SHAPES[shape || 'angle'].params.concat(SHAPES[shape || 'angle'].radii || [])) raw[k] = data['dim_' + k];
 
 	const dims = shape ? normalize(shape, raw) : null;
 

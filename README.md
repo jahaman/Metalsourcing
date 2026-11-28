@@ -38,6 +38,7 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
   - Extrudex: 405 dies, from their PDF catalog.
   - Can Art: 576 dies, from canart.com → Standard Shapes.
   - Signature Aluminum Canada: 1,144 dies, from signaturealum.com → Standard Extrusions. The source is in mm and is converted to inches.
+- Corner radii (inside fillets, tube and bar corners) are part of a profile and drawn. A die with a 1/4" fillet is a different profile from a sharp-cornered one of the same size. Radii under 1/32" count as sharp.
 - Dies join the same profile when every dimension is within 0.002". This covers sizes written differently, such as 3/16" as 0.187, 0.188 or 4.76 mm.
 - Angles and rectangular tubes are stored longer side first.
 - The Worker loads the catalog by itself when `version` in the file changes. Profiles and dies already in the database are kept, and the first load removes the old sample data.

@@ -1,5 +1,5 @@
 // Groups the die list into profiles (one shape and size, many extruders' dies) for the Worker to load.
-import { SHAPES, normalize, weightPerFoot } from '../public/shapes.js';
+import { SHAPES, normalize, weightPerFoot, allKeys } from '../public/shapes.js';
 import fs from 'fs';
 
 const recs = JSON.parse(fs.readFileSync(process.argv[2]));
@@ -16,14 +16,14 @@ for (const r of recs) {
 	const ratio = r.lbft ? weightPerFoot(r.shape, d) / r.lbft : 1;
 	if (ratio < 0.6 || ratio > 1.5) { dropped.push([r.maker, r.die, 'catalog weight does not match its dimensions (likely a typo)', JSON.stringify(r.dims), r.lbft]); continue; }
 
-	const keys = SHAPES[r.shape].params.map(([k]) => k);
-	let p = profiles.find(p => p.shape === r.shape && keys.every(k => Math.abs(p.dims[k] - d[k]) <= 0.0021));
+	const keys = allKeys(r.shape);
+	let p = profiles.find(p => p.shape === r.shape && keys.every(k => Math.abs((p.dims[k] || 0) - (d[k] || 0)) <= 0.0021));
 	if (!p) { p = { shape: r.shape, dims: d, dies: [] }; profiles.push(p); }
 	if (!p.dies.some(x => x[0] === r.maker && x[1] === r.die)) p.dies.push([r.maker, r.die, r.notes || '']);
 }
 
 const out = {
-	version: '2026-11-28.1',
+	version: '2026-11-28.2',
 	makers: [
 		['extrudex', 'Extrudex', 'https://www.extrudex.com', 'ON'],
 		['canart', 'Can Art Aluminum Extrusion', 'https://www.canart.com', 'ON'],
