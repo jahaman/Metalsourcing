@@ -41,7 +41,7 @@ export async function getProfile(db, id) {
 		return null;
 	}
 
-	profile.dies = (await db.prepare(`SELECT d.*, m.name AS maker, m.slug AS maker_slug FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id
+	profile.dies = (await db.prepare(`SELECT d.*, m.name AS maker, m.slug AS maker_slug, m.province FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id
 		WHERE d.profile_id = ? ORDER BY m.sort, m.name, d.die_number`).bind(id).all()).results;
 
 	return profile;

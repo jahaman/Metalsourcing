@@ -169,6 +169,8 @@ async function requestView(db, id, flash) {
 	const dieRows = ids.length ? (await db.prepare(`SELECT d.profile_id, d.die_number, m.name AS maker FROM dies d JOIN manufacturers m ON m.id = d.manufacturer_id WHERE d.profile_id IN (${ids.map(() => '?').join(',')}) ORDER BY m.sort, d.die_number`).bind(...ids).all()).results : [];
 
 	const files = (await db.prepare(`SELECT id, item_id, name, size FROM files WHERE request_id = ? ORDER BY id`).bind(id).all()).results;
+	const libIds = items.map(i => i.library_id).filter(Boolean);
+	const libRows = libIds.length ? (await db.prepare(`SELECT l.*, m.name AS maker FROM library l JOIN manufacturers m ON m.id = l.manufacturer_id WHERE l.id IN (${libIds.map(() => '?').join(',')})`).bind(...libIds).all()).results : [];
 	const fileLinks = list => list.map(f => `<a href="/admin/files/${f.id}"><i class="ms-file"></i>${e(f.name)}</a> <small class="ms-muted">${fileSize(f.size)}</small>`).join('<br>');
 	const volume = i => `<b>${i.quantity.toLocaleString('en-CA')} ${e(i.qty_unit || 'pcs')}</b>${i.annual_usage ? `<br><small>${Number(i.annual_usage).toLocaleString('en-CA')} ${e(i.annual_unit)}/yr</small>` : ''}`;
 
@@ -182,6 +184,11 @@ async function requestView(db, id, flash) {
 			what = (i.profile_id ? `<a href="/admin/profiles/${i.profile_id}">${e(i.title)}</a>${i.profile_status === 'pending' ? ' <span class="ms-badge ms-badge--warn">pending</span>' : ''}` : `${e(i.title)} <span class="ms-badge">custom</span>`)
 				+ (SHAPES[i.shape] ? `<br><small class="ms-mono">${SHAPES[i.shape].params.map(([k, l]) => `${l}: ${f(dims[k])}`).join(' · ')}</small>` : '');
 			dies = dieRows.filter(d => d.profile_id === i.profile_id).map(d => `${e(d.maker)} <span class="ms-mono">${e(d.die_number)}</span>`).join('<br>') || '<span class="ms-muted">no die — new profile</span>';
+		} else if (kind === 'library') {
+			const lib = libRows.find(l => l.id === i.library_id);
+			fig = lib ? `<img src="/lib/${e(lib.img)}.png" alt="" style="width:64px">` : '';
+			what = `<b>${e(i.title)}</b> <span class="ms-badge">library</span>${lib ? `<br><small>${lib.kgm} kg/m</small>` : ''}`;
+			dies = lib ? `${e(lib.maker)} <span class="ms-mono">${e(lib.die_number)}</span>` : '';
 		} else if (kind === 'drawing') {
 			what = `<b>${e(i.part)}</b> <span class="ms-badge">drawing</span>`;
 			dies = fileLinks(files.filter(f => f.item_id === i.id)) || '<span class="ms-muted">no file attached</span>';
@@ -276,7 +283,11 @@ async function profilesList(db, url, flash) {
 		const groups = [...new Set(found.map(p => p.shape))].map(k => `<h2>${e(SHAPES[k].name)} <small>${found.filter(p => p.shape === k).length}</small></h2>`
 			+ dieTable(c, k, found.filter(p => p.shape === k), { makers, dies, href: p => `/admin/profiles/${p.id}` })).join('');
 
-		return html(adminPage({ title: 'Profiles', active: 'profiles', flash, body: `<h1>Profiles</h1>${filters}${groups || '<p>No match.</p>'}` }));
+		// Library (drawn custom dies) by die number
+		const lib = q ? (await db.prepare(`SELECT l.*, m.name AS maker FROM library l JOIN manufacturers m ON m.id = l.manufacturer_id WHERE REPLACE(UPPER(l.die_number), '-', '') LIKE ? LIMIT 60`).bind(q.toUpperCase().replace(/[\s-]/g, '') + '%').all()).results : [];
+		const libTable = lib.length ? `<h2>Profile library <small>${lib.length}</small></h2><table class="ms-table ms-table--admin"><thead><tr><th></th><th>Ref</th><th>Mill</th><th>Die</th><th>kg/m</th><th>Category</th></tr></thead><tbody>${lib.map(l => `<tr><td><img src="/lib/${e(l.img)}.png" alt="" style="width:90px"></td><td class="ms-mono"><a href="/library?cat=${e(l.category)}">L-${String(l.id).padStart(4, '0')}</a></td><td>${e(l.maker)}</td><td class="ms-mono">${e(l.die_number)}</td><td>${l.kgm}</td><td>${e(l.category)} ${e(l.grp)}</td></tr>`).join('')}</tbody></table>` : '';
+
+		return html(adminPage({ title: 'Profiles', active: 'profiles', flash, body: `<h1>Profiles</h1>${filters}${libTable}${groups || (libTable ? '' : '<p>No match.</p>')}` }));
 	}
 
 	return html(adminPage({ title: 'Profiles', active: 'profiles', flash, body: `<h1>Profiles <small>${rows.length}</small></h1>${filters}${table}` }));

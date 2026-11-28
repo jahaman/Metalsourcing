@@ -26,7 +26,7 @@ const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link 
  */
 export function page({ t, lang, title, description = '', body, active = '', query = '' }) {
 	const other = lang === 'fr' ? 'en' : 'fr';
-	const nav = [['/catalog', t('nav_catalog'), 'catalog'], ['/custom', t('nav_custom'), 'custom'], ['/resources', t('nav_resources'), 'resources']];
+	const nav = [['/catalog', t('nav_catalog'), 'catalog'], ['/library', t('nav_library'), 'library'], ['/custom', t('nav_custom'), 'custom'], ['/resources', t('nav_resources'), 'resources']];
 
 	return `<!doctype html>
 <html lang="${lang}">
@@ -62,7 +62,7 @@ ${body}
 <footer class="ms-footer">
   <div class="ms-wrap ms-footer__row">
     <div><a href="/" class="ms-logo ms-logo--small">${logo()}<span><b>Metal</b>Sourcing</span></a><p>${e(t('footer_note'))}</p></div>
-    <div class="ms-footer__links"><a href="/catalog">${e(t('nav_catalog'))}</a><a href="/custom">${e(t('nav_custom'))}</a><a href="/request">${e(t('nav_request'))}</a><a href="/resources">${e(t('nav_resources'))}</a><a href="https://www.alustock.ca/" rel="noopener">alustock.ca</a></div>
+    <div class="ms-footer__links"><a href="/catalog">${e(t('nav_catalog'))}</a><a href="/library">${e(t('nav_library'))}</a><a href="/custom">${e(t('nav_custom'))}</a><a href="/request">${e(t('nav_request'))}</a><a href="/resources">${e(t('nav_resources'))}</a><a href="https://www.alustock.ca/" rel="noopener">alustock.ca</a></div>
   </div>
 </footer>
 <script type="module" src="/app.js"></script>

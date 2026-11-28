@@ -1,6 +1,7 @@
 import { SHAPES, drawing, f, trim } from '../public/shapes.js';
 import { e, html, page } from './html.js';
 import { resourcesPage } from './resources.js';
+import { libraryPage } from './library.js';
 import { ACCEPT, MAX_FILE, MAX_FILES } from './files.js';
 import { PRODUCTS, SPEND, CERTS } from './api.js';
 
@@ -27,6 +28,7 @@ export async function handle(request, c) {
 	if (path === '/custom') return custom(c);
 	if (path === '/request') return requestPage(c);
 	if (path === '/resources') return resourcesPage(c);
+	if (path === '/library') return libraryPage(c);
 
 	const m = path.match(/^\/p\/(\d+)(?:-[\w-]*)?$/);
 
@@ -239,8 +241,9 @@ async function profilePage(c, id) {
 	const dims = def.params.concat((def.radii || []).filter(([k]) => p.dims[k] > 0)).map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
 	// Extruder names and die numbers stay in the admin; customers see how many mills run it
 	const mills = new Set(p.dies.map(d => d.manufacturer_id)).size;
+	const origins = [...new Set(p.dies.map(d => /^(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE)$/.test(d.province || '') ? t('origin_canada') : t('origin_offshore_short')))];
 	const styles = [...new Set(p.dies.map(d => d.notes).filter(Boolean))];
-	const dies = mills ? `<p class="ms-avail"><b>${e(mills === 1 ? t('available_from_1') : t('available_from', mills))}</b><br><span class="ms-hint">${e(t('standard_die'))}</span></p>${styles.length ? `<p class="ms-hint">${styles.map(e).join(' · ')}</p>` : ''}`
+	const dies = mills ? `<p class="ms-avail"><b>${e(mills === 1 ? t('available_from_1') : t('available_from', mills))}</b> <span class="ms-badge">${origins.map(e).join(' · ')}</span><br><span class="ms-hint">${e(t('standard_die'))}</span></p>${styles.length ? `<p class="ms-hint">${styles.map(e).join(' · ')}</p>` : ''}`
 		: `<p class="ms-hint">${e(t('matches_none'))}</p>`;
 	const item = JSON.stringify({ profile_id: p.id, shape: p.shape, dims: p.dims, title: p.title });
 

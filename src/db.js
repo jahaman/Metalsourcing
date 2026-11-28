@@ -2,9 +2,9 @@
  * D1 schema. The Worker creates and migrates its tables on first use (no migration step in the build).
  */
 import { normalize, weightPerFoot, title, dimKey } from '../public/shapes.js';
-import { loadCatalog } from './import.js';
+import { loadCatalog, loadLibrary } from './import.js';
 
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -95,7 +95,21 @@ const SCHEMA = [
 		n INTEGER NOT NULL,
 		data BLOB NOT NULL,
 		PRIMARY KEY (file_id, n)
-	)`
+	)`,
+	// v3: profile library — existing custom dies shown as drawings (no parametric shape)
+	`CREATE TABLE IF NOT EXISTS library (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		manufacturer_id INTEGER NOT NULL,
+		die_number TEXT NOT NULL,
+		category TEXT NOT NULL DEFAULT 'misc',
+		grp TEXT DEFAULT '',
+		img TEXT NOT NULL UNIQUE,
+		kgm REAL NOT NULL DEFAULT 0,
+		w INTEGER DEFAULT 0,
+		h INTEGER DEFAULT 0,
+		active INTEGER NOT NULL DEFAULT 1
+	)`,
+	`CREATE INDEX IF NOT EXISTS library_cat ON library (category, active)`
 ];
 
 // v2: RFQ details. Each runs once; "duplicate column" errors (already migrated) are ignored.
@@ -113,7 +127,8 @@ const COLUMNS = [
 	['request_items', 'annual_usage', "TEXT DEFAULT ''"],
 	['request_items', 'annual_unit', "TEXT DEFAULT ''"],
 	['request_items', 'required_by', "TEXT DEFAULT ''"],
-	['request_items', 'product', "TEXT DEFAULT ''"]
+	['request_items', 'product', "TEXT DEFAULT ''"],
+	['request_items', 'library_id', 'INTEGER']
 ];
 
 // The real extruders and their dies come from data/catalog.json (src/import.js)
@@ -156,6 +171,7 @@ export function ensureSchema(db) {
 			}
 
 			await loadCatalog(db);
+			await loadLibrary(db);
 		})().catch(error => {
 			ready = null;
 			throw error;

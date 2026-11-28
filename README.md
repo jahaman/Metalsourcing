@@ -39,7 +39,7 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 
 - **Extruder names and die numbers are admin only.** The public site shows sizes, weights and how many extruders run each profile. Admin → Profiles: pick a shape or search a die number to get each extruder's dies side by side. A request in the admin lists the dies of every line.
 
-- `data/catalog.json` holds the standard dies of three extruders, grouped into profiles. One profile (shape and size) lists every extruder's die for it:
+- `data/catalog.json` holds the standard dies of four mills, grouped into profiles. Jindal Aluminium (India, offshore) adds 1,358 metric standard sections, matched to shapes by checking the catalog weight. One profile (shape and size) lists every extruder's die for it:
   - Extrudex: 405 dies, from their PDF catalog.
   - Can Art: 576 dies, from canart.com → Standard Shapes.
   - Signature Aluminum Canada: 1,144 dies, from signaturealum.com → Standard Extrusions. The source is in mm and is converted to inches.
@@ -54,10 +54,17 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 - **Rebuilding the file:**
   ```
   python3 scripts/build_catalog.py data/sources/extrudex.txt data/sources/canart.json data/sources/signature.json /tmp/dies.json
-  node scripts/group_catalog.mjs /tmp/dies.json data/catalog.json
+  node scripts/jindal_standard.mjs data/sources/jindal_rows.json /tmp/jindal.json
+  node scripts/group_catalog.mjs data/catalog.json /tmp/dies.json /tmp/jindal.json
   ```
   Then raise `version` in `scripts/group_catalog.mjs`.
 - **Skipped dies:** 9 Signature dies are left out because their listed weight does not match their dimensions (typos in the source), along with Signature's and Can Art's "miscellaneous" shapes. The group script prints the list.
+
+## Profile library
+
+- `/library` shows existing custom dies as drawings, by category. There are 2,533 from the Jindal catalog: windows and doors, heat sinks, grilles, furniture, machinery, transport and more.
+- Customers see our reference (L-0123), the weight and the drawing, and add a profile to their quote request with quantities. The mill and its die number show in the admin (request view; Profiles search by die number).
+- `scripts/jindal_library.py` cuts each drawing out of the catalog PDF into `public/lib/<hash>.png`. The file name is a hash, so the die number isn't in it, and the label and the mill's footer are left out. `data/library.json` is loaded into the `library` table when its `version` changes.
 
 ## Local development
 

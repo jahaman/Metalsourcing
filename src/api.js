@@ -178,9 +178,9 @@ async function createRequest(request, env, ctx) {
 		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.message, contact.lang).first();
 
 	for (const i of items) {
-		const saved = await env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, kind, title, part, product, shape, dims, alloy, finish, length, quantity, qty_unit, annual_usage, annual_unit, required_by, note)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-			.bind(row.id, i.profile_id, i.kind, i.title, i.part, i.product, i.shape, JSON.stringify(i.dims), i.alloy, i.finish, i.length, i.quantity, i.qty_unit, i.annual_usage, i.annual_unit, i.required_by, i.note).first();
+		const saved = await env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, library_id, kind, title, part, product, shape, dims, alloy, finish, length, quantity, qty_unit, annual_usage, annual_unit, required_by, note)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+			.bind(row.id, i.profile_id, i.library_id, i.kind, i.title, i.part, i.product, i.shape, JSON.stringify(i.dims), i.alloy, i.finish, i.length, i.quantity, i.qty_unit, i.annual_usage, i.annual_unit, i.required_by, i.note).first();
 		i.id = saved.id;
 	}
 
@@ -196,7 +196,7 @@ async function createRequest(request, env, ctx) {
 }
 
 async function readItem(env, raw) {
-	const kind = pick(raw.kind, ['profile', 'drawing', 'product'], 'profile');
+	const kind = pick(raw.kind, ['profile', 'drawing', 'product', 'library'], 'profile');
 	const common = {
 		kind,
 		alloy: clean(raw.alloy, 60),
@@ -208,8 +208,14 @@ async function readItem(env, raw) {
 		annual_unit: pick(raw.annual_unit, UNITS, 'lb'),
 		required_by: date(raw.required_by),
 		note: clean(raw.note, 500),
-		profile_id: null, part: '', product: '', shape: '', dims: {}
+		profile_id: null, library_id: null, part: '', product: '', shape: '', dims: {}
 	};
+
+	if (kind === 'library') {
+		const row = await env.DB.prepare(`SELECT id FROM library WHERE id = ? AND active = 1`).bind(Number(raw.library_id) || 0).first();
+		const ref = row ? 'L-' + String(row.id).padStart(4, '0') : '';
+		return row ? { ...common, library_id: row.id, part: ref, title: 'Library profile ' + ref } : null;
+	}
 
 	if (kind === 'drawing') {
 		const part = clean(raw.part, 120);

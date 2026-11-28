@@ -2,8 +2,9 @@
 import { SHAPES, normalize, weightPerFoot, allKeys } from '../public/shapes.js';
 import fs from 'fs';
 
-const recs = JSON.parse(fs.readFileSync(process.argv[2]));
-const PRIORITY = { extrudex: 0, canart: 1, signature: 2 };
+// Usage: node group_catalog.mjs out.json dies1.json [dies2.json …]
+const recs = process.argv.slice(3).flatMap(f => JSON.parse(fs.readFileSync(f)));
+const PRIORITY = { extrudex: 0, canart: 1, signature: 2, jindal: 3 };
 const dropped = [];
 const profiles = [];
 
@@ -23,15 +24,16 @@ for (const r of recs) {
 }
 
 const out = {
-	version: '2026-11-28.2',
+	version: '2026-11-28.3',
 	makers: [
 		['extrudex', 'Extrudex', 'https://www.extrudex.com', 'ON'],
 		['canart', 'Can Art Aluminum Extrusion', 'https://www.canart.com', 'ON'],
-		['signature', 'Signature Aluminum Canada', 'https://www.signaturealum.com', 'ON']
+		['signature', 'Signature Aluminum Canada', 'https://www.signaturealum.com', 'ON'],
+		['jindal', 'Jindal Aluminium', 'https://www.jindalaluminium.com', 'India']
 	],
 	profiles: profiles.map(p => [p.shape, p.dims, p.dies])
 };
-fs.writeFileSync(process.argv[3], JSON.stringify(out));
+fs.writeFileSync(process.argv[2], JSON.stringify(out));
 const shared = profiles.filter(p => new Set(p.dies.map(d => d[0])).size > 1).length;
 console.log('dies', recs.length - dropped.length, 'profiles', profiles.length, 'shared by 2+ extruders', shared, 'all three', profiles.filter(p => new Set(p.dies.map(d => d[0])).size === 3).length);
 console.log('dropped', dropped.length); dropped.forEach(d => console.log(' ', d.join(' | ')));

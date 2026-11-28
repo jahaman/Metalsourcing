@@ -6,6 +6,7 @@
  */
 import { SHAPES, normalize, dimKey, title, weightPerFoot, allKeys } from '../public/shapes.js';
 import CATALOG from '../data/catalog.json';
+import LIBRARY from '../data/library.json';
 
 const TOLERANCE = 0.0021;
 const sql = v => typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
@@ -176,3 +177,33 @@ const SHAPE_ALIASES = {
 	hexbar: 'hexbar', hex: 'hexbar', roundtube: 'roundtube', pipe: 'roundtube', tube: 'roundtube', squaretube: 'squaretube',
 	recttube: 'recttube', rectangulartube: 'recttube'
 };
+
+/**
+ * The profile library (custom dies drawn in a mill's catalog, data/library.json), loaded when its
+ * version changes. Rows are keyed by image, so ids (and links) stay the same across reloads.
+ */
+export async function loadLibrary(db, { force = false } = {}) {
+	const loaded = await db.prepare(`SELECT value FROM meta WHERE key = 'library'`).first('value');
+
+	if (loaded === LIBRARY.version && !force) {
+		return null;
+	}
+
+	await db.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('library', ?)`).bind(LIBRARY.version).run();
+
+	try {
+		const maker = await db.prepare(`SELECT id FROM manufacturers WHERE slug = ?`).bind(LIBRARY.maker).first('id');
+
+		if (!maker) throw new Error('library maker missing');
+
+		for (const part of chunks(LIBRARY.items, 200)) {
+			await db.prepare(`INSERT INTO library (manufacturer_id, die_number, category, grp, img, kgm, w, h) VALUES ${part.map(([img, kgm, cat, grp, die, w, h]) => `(${[maker, die, cat, grp, img, kgm, w, h].map(sql).join(', ')})`).join(',\n')}
+				ON CONFLICT (img) DO UPDATE SET die_number = excluded.die_number, category = excluded.category, grp = excluded.grp, kgm = excluded.kgm, w = excluded.w, h = excluded.h`).run();
+		}
+
+		return { items: LIBRARY.items.length };
+	} catch (error) {
+		await db.prepare(`DELETE FROM meta WHERE key = 'library'`).run();
+		throw error;
+	}
+}

@@ -70,6 +70,24 @@ document.querySelectorAll('form[data-add-request]').forEach(form => {
 	});
 });
 
+// Profile library cards: add with the quantities asked in a small inline form
+document.addEventListener('click', event => {
+	const button = event.target.closest('[data-add-library]');
+
+	if (!button) return;
+
+	const item = JSON.parse(button.getAttribute('data-add-library'));
+
+	if (load().some(i => i.kind === 'library' && i.library_id === item.library_id)) {
+		button.textContent = '✓';
+		return;
+	}
+
+	save(load().concat([{ ...item, quantity: '', qty_unit: 'lb', id: Date.now() }]));
+	button.textContent = '✓';
+	button.disabled = true;
+});
+
 /* ------------------------------------------------------------------ custom profile builder */
 
 const builder = document.querySelector('[data-builder]');
@@ -186,9 +204,20 @@ if (requestPage) {
 
 	// Catalog profiles and drawn shapes saved in this browser
 	function render() {
-		const items = load().filter(i => SHAPES[i.shape]);
+		const items = load().filter(i => SHAPES[i.shape] || i.kind === 'library');
 
-		list.innerHTML = items.length ? items.map(i => `<article class="ms-item">
+		list.innerHTML = items.length ? items.map(i => i.kind === 'library' ? `<article class="ms-item ms-item--lib" data-lib="${i.id}">
+			<span class="ms-item__fig"><img src="/lib/${esc(i.img)}.png" alt=""></span>
+			<div class="ms-item__body"><strong><a href="/lib/${esc(i.img)}.png" target="_blank" rel="noopener">${esc(i.title)}</a></strong> <small class="ms-muted">${esc(i.kgm)} kg/m</small>
+			<div class="ms-lib-fields">
+				<label class="ms-field"><span>${esc(text.order_qty)} *</span><span class="ms-qty"><input type="number" min="1" step="any" data-f="quantity" value="${esc(i.quantity)}">${unitSelect('qty_unit', i.qty_unit || 'lb')}</span></label>
+				<label class="ms-field"><span>${esc(text.annual_usage)}</span><span class="ms-qty"><input type="number" min="0" step="any" data-f="annual_usage" value="${esc(i.annual_usage || '')}">${unitSelect('annual_unit', i.annual_unit || 'lb')}</span></label>
+				<label class="ms-field"><span>${esc(text.required_by)}</span><input type="date" data-f="required_by" value="${esc(i.required_by || '')}"></label>
+				<label class="ms-field"><span>${esc(text.alloy)}</span><input data-f="alloy" value="${esc(i.alloy || '')}" maxlength="60"></label>
+				<label class="ms-field"><span>${esc(text.finish)}</span><input data-f="finish" value="${esc(i.finish || '')}" maxlength="80"></label>
+				<label class="ms-field"><span>${esc(text.length)}</span><input data-f="length" value="${esc(i.length || '')}" maxlength="40"></label>
+			</div></div>
+			<button type="button" class="ms-link ms-link--danger" data-remove="${i.id}">${esc(text.remove)}</button></article>` : `<article class="ms-item">
 			<span class="ms-item__fig">${drawing(i.shape, i.dims, { compact: true, size: 72 })}</span>
 			<div class="ms-item__body"><strong>${i.profile_id && !i.custom ? `<a href="/p/${i.profile_id}">${esc(i.title)}</a>` : esc(i.title)}</strong>
 			<dl><dt>${esc(text.order_qty)}</dt><dd>${esc(i.quantity)} ${esc(units(i.qty_unit || 'pcs'))}</dd>
@@ -199,6 +228,20 @@ if (requestPage) {
 			<button type="button" class="ms-link ms-link--danger" data-remove="${i.id}">${esc(text.remove)}</button></article>`).join('')
 			: `<p class="ms-empty">${esc(text.empty)}</p>`;
 	}
+
+	function unitSelect(name, selected) {
+		return `<select data-f="${name}" aria-label="unit">${Object.entries(text.units).map(([k, l]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+	}
+
+	// Library lines are edited in place; keep the saved list in step
+	list.addEventListener('input', event => {
+		const field = event.target.closest('[data-f]');
+		const row = event.target.closest('[data-lib]');
+
+		if (!field || !row) return;
+
+		save(load().map(i => String(i.id) === row.dataset.lib ? { ...i, [field.dataset.f]: field.value } : i));
+	});
 
 	list.addEventListener('click', event => {
 		const id = event.target.closest('[data-remove]')?.dataset.remove;
@@ -263,6 +306,15 @@ if (requestPage) {
 		payload.certs = data.getAll('certs');
 		payload.nda = data.get('nda') ? 1 : 0;
 		payload.items = load().filter(i => SHAPES[i.shape]).map(i => ({ ...i, kind: 'profile' }));
+
+		for (const i of load().filter(i => i.kind === 'library')) {
+			if (!(Number(i.quantity) > 0)) {
+				list.querySelector(`[data-lib="${i.id}"] [data-f="quantity"]`)?.focus();
+				return fail(text.err_items);
+			}
+
+			payload.items.push(i);
+		}
 
 		const body = new FormData();
 		let files = 0;
