@@ -202,7 +202,7 @@ async function catalog(c) {
 
 	const totalSizes = Object.values(counts).reduce((a, b) => a + b, 0);
 	const plural = shape ? (c.lang === 'fr' ? SHAPES[shape].name_fr : SHAPES[shape].name) : '';
-	const seoTitle = shape ? t('seo_shape_title', plural, counts[shape] || 0) : t('seo_catalog_title');
+	const seoTitle = shape ? t('seo_shape_title', c.lang === 'fr' ? plural : plural.replace(/\b[a-z]/g, ch => ch.toUpperCase()), counts[shape] || 0) : t('seo_catalog_title');
 	const seoDesc = shape ? t('seo_shape_desc', counts[shape] || 0, plural.toLowerCase()) : t('seo_catalog_desc', totalSizes.toLocaleString(c.lang === 'fr' ? 'fr-CA' : 'en-CA'));
 
 	return html(page({ ...c, title: seoTitle, description: seoDesc, canonical: shape ? `/catalog?shape=${shape}` : '/catalog', body, active: 'catalog' }));
