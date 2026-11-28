@@ -1,14 +1,16 @@
 /**
  * /library — existing custom dies from the mill network, shown as drawings. Using one avoids a new die.
- * Mill names and die numbers stay in the admin; customers see our reference (L-123), weight and drawing.
+ * Mill names and die numbers stay in the admin; customers see our reference (L-123), weight, drawing and
+ * where the mill is (Canada, USA or offshore).
  */
-import { e, html, page } from './html.js';
+import { e, html, page, originOf } from './html.js';
 
-export const CATEGORIES = ['windows', 'hardware', 'thermal', 'hvac', 'furniture', 'industrial', 'transport', 'tubesbars', 'misc'];
+export const CATEGORIES = ['windows', 'railing', 'shading', 'marine', 'signage', 'hardware', 'thermal', 'hvac', 'furniture', 'industrial', 'transport', 'tubesbars', 'misc'];
 
 // Descriptive URLs (search engines read them): /library/heat-sink-electrical-extrusions
 export const SLUGS = {
-	windows: 'window-door-curtain-wall-extrusions', hardware: 'architectural-hardware-trim-extrusions', thermal: 'heat-sink-electrical-extrusions',
+	windows: 'window-door-curtain-wall-extrusions', railing: 'railing-fence-handrail-extrusions', shading: 'shutter-awning-sun-shade-extrusions',
+	marine: 'dock-marine-extrusions', signage: 'sign-frame-display-extrusions', hardware: 'architectural-hardware-trim-extrusions', thermal: 'heat-sink-electrical-extrusions',
 	hvac: 'air-grille-hvac-extrusions', furniture: 'furniture-display-extrusions', industrial: 'machinery-industrial-extrusions',
 	transport: 'transportation-extrusions', tubesbars: 'special-tube-bar-extrusions', misc: 'custom-aluminum-extrusions'
 };
@@ -52,7 +54,7 @@ export async function libraryPage(c) {
   <b>${e(t('lib_' + k))}</b><span class="ms-muted">${e(t('profiles_count', counts[k]))}</span></a>`).join('')}</div>`;
 	} else {
 		const pageNo = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
-		const rows = (await db.prepare(`SELECT id, category, grp, img, kgm FROM library WHERE active = 1 AND category = ? ORDER BY grp, kgm LIMIT ? OFFSET ?`).bind(cat, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
+		const rows = (await db.prepare(`SELECT l.id, l.category, l.grp, l.img, l.kgm, m.province FROM library l LEFT JOIN manufacturers m ON m.id = l.manufacturer_id WHERE l.active = 1 AND l.category = ? ORDER BY l.grp, l.kgm LIMIT ? OFFSET ?`).bind(cat, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
 		const pages = Math.ceil((counts[cat] || 0) / PER_PAGE);
 
 		content = `<div class="ms-libgrid">${rows.map(r => libCard(c, r)).join('')}</div>
@@ -76,7 +78,7 @@ ${pages > 1 ? `<nav class="ms-pager">${Array.from({ length: pages }, (_, i) => i
 async function itemPage(c, cat, id) {
 	const { t } = c;
 	const db = c.env.DB;
-	const r = await db.prepare(`SELECT id, category, grp, img, kgm, w, h FROM library WHERE id = ? AND active = 1`).bind(id).first();
+	const r = await db.prepare(`SELECT l.id, l.category, l.grp, l.img, l.kgm, l.w, l.h, m.province FROM library l LEFT JOIN manufacturers m ON m.id = l.manufacturer_id WHERE l.id = ? AND l.active = 1`).bind(id).first();
 
 	if (!r) return null;
 	if (r.category !== cat) return new Response(null, { status: 301, headers: { location: libUrl(r.category, r.id) } });
@@ -84,7 +86,7 @@ async function itemPage(c, cat, id) {
 	const name = t('lib_' + cat);
 	const kind = r.grp || (cat === 'misc' ? 'Custom' : name.replace(/ extrusions$/i, ''));
 	const title = t('lib_item_title', kind, libRef(r.id));
-	const related = (await db.prepare(`SELECT id, category, grp, img, kgm FROM library WHERE active = 1 AND category = ? AND id != ? ORDER BY ABS(kgm - ?) LIMIT 8`).bind(cat, r.id, r.kgm).all()).results;
+	const related = (await db.prepare(`SELECT l.id, l.category, l.grp, l.img, l.kgm, m.province FROM library l LEFT JOIN manufacturers m ON m.id = l.manufacturer_id WHERE l.active = 1 AND l.category = ? AND l.id != ? ORDER BY ABS(l.kgm - ?) LIMIT 8`).bind(cat, r.id, r.kgm).all()).results;
 	const item = JSON.stringify({ kind: 'library', library_id: r.id, title: `${t('lib_profile')} ${libRef(r.id)}`, img: r.img, kgm: r.kgm });
 	const ld = { '@context': 'https://schema.org', '@type': 'Product', name: title, image: new URL(`/lib/${r.img}.png`, c.url).href, category: name, sku: libRef(r.id), brand: { '@type': 'Brand', name: 'Metal Sourcing' }, description: t('lib_item_desc', kind, r.kgm) };
 
@@ -96,7 +98,7 @@ async function itemPage(c, cat, id) {
     <div>
       <h1>${e(title)}</h1>
       <p class="ms-weight"><span>${e(t('weight'))}</span> <b>${r.kgm}</b> kg/m <small>(${(r.kgm / 1.48816).toFixed(3)} ${e(t('lbft'))})</small></p>
-      <p class="ms-avail"><b>${e(t('lib_offshore'))}</b><br><span class="ms-hint">${e(t('lib_item_desc', kind, r.kgm))}</span></p>
+      <p class="ms-avail"><b>${e(t('lib_' + originOf(r.province)))}</b><br><span class="ms-hint">${e(t('lib_item_desc', kind, r.kgm))}</span></p>
       <p><button type="button" class="ms-btn ms-btn--primary" data-add-library='${e(item)}'>${e(t('add_request'))}</button> <a class="ms-btn" href="/request">${e(t('nav_request'))}</a></p>
       <p class="ms-hint">${e(t('lib_note'))}</p>
     </div>
@@ -116,7 +118,7 @@ function libCard(c, r) {
   <a class="ms-libcard__img" href="${libUrl(r.category, r.id)}"><img src="/lib/${r.img}.png" alt="${e(t('lib_item_title', r.grp || (r.category === 'misc' ? 'Custom' : t('lib_' + r.category).replace(/ extrusions$/i, '')), libRef(r.id)))}" loading="lazy"></a>
   <div class="ms-libcard__body">
     <a class="ms-mono ms-libcard__ref" href="${libUrl(r.category, r.id)}">${libRef(r.id)}</a>${r.grp ? ` <span class="ms-muted">${e(r.grp)}</span>` : ''}
-    <span class="ms-libcard__meta">${r.kgm} kg/m · ${(r.kgm / 1.48816).toFixed(3)} lb/ft · ${e(t('lib_offshore'))}</span>
+    <span class="ms-libcard__meta">${r.kgm} kg/m · ${(r.kgm / 1.48816).toFixed(3)} lb/ft · ${e(t('lib_' + originOf(r.province)))}</span>
     <button type="button" class="ms-btn ms-btn--small" data-add-library='${e(item)}'>${e(t('add_request'))}</button>
   </div>
 </article>`;

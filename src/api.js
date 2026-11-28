@@ -90,6 +90,9 @@ export const PRODUCTS = ['sheet', 'plate', 'coil', 'bar', 'tube', 'shapes', 'fab
 export const ORIGINS = ['domestic', 'any', 'offshore'];
 export const SPEND = ['lt50k', '50k-250k', '250k-1m', '1m-5m', 'gt5m'];
 export const CERTS = ['mtr', 'coc', 'ppap', 'iso', 'dfars', 'reach'];
+// Bundle packing (drawings in public/packing/) and options that can be added to any of them
+export const PACKING = ['standard', 'foursided', 'lumber', 'wrapped', 'crated'];
+export const PACKING_EXTRAS = ['corners', 'layers', 'foam', 'film', 'paper'];
 
 const pick = (value, list, fallback = '') => list.includes(value) ? value : fallback;
 const date = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '';
@@ -132,6 +135,9 @@ async function createRequest(request, env, ctx) {
 		certs: (Array.isArray(data.certs) ? data.certs : []).filter(c => CERTS.includes(c)).join(','),
 		annual_spend: pick(data.annual_spend, SPEND),
 		nda: data.nda ? 1 : 0,
+		packing: pick(data.packing, PACKING, 'standard'),
+		packing_extras: (Array.isArray(data.packing_extras) ? data.packing_extras : []).filter(x => PACKING_EXTRAS.includes(x)).join(','),
+		packing_notes: clean(data.packing_notes, 300),
 		message: clean(data.message, 3000),
 		lang: data.lang === 'fr' ? 'fr' : 'en'
 	};
@@ -180,8 +186,8 @@ async function createRequest(request, env, ctx) {
 		contact.email = user.email; // a signed-in request is always filed under the account's address
 	}
 
-	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, region, country, industry, origin, certs, annual_spend, nda, message, lang, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.message, contact.lang, user ? user.id : null).first();
+	const row = await env.DB.prepare(`INSERT INTO requests (ref, name, company, email, phone, city, region, country, industry, origin, certs, annual_spend, nda, packing, packing_extras, packing_notes, message, lang, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+		.bind(ref, contact.name, contact.company, contact.email, contact.phone, contact.city, contact.region, contact.country, contact.industry, contact.origin, contact.certs, contact.annual_spend, contact.nda, contact.packing, contact.packing_extras, contact.packing_notes, contact.message, contact.lang, user ? user.id : null).first();
 
 	for (const i of items) {
 		const saved = await env.DB.prepare(`INSERT INTO request_items (request_id, profile_id, library_id, kind, title, part, product, shape, dims, alloy, finish, length, quantity, qty_unit, annual_usage, annual_unit, required_by, note)

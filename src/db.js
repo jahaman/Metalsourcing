@@ -4,7 +4,7 @@
 import { normalize, weightPerFoot, title, dimKey } from '../public/shapes.js';
 import { loadCatalog, loadLibrary } from './import.js';
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -157,7 +157,10 @@ const COLUMNS = [
 	['request_items', 'required_by', "TEXT DEFAULT ''"],
 	['request_items', 'product', "TEXT DEFAULT ''"],
 	['request_items', 'library_id', 'INTEGER'],
-	['requests', 'user_id', 'INTEGER']
+	['requests', 'user_id', 'INTEGER'],
+	['requests', 'packing', "TEXT DEFAULT ''"],
+	['requests', 'packing_extras', "TEXT DEFAULT ''"],
+	['requests', 'packing_notes', "TEXT DEFAULT ''"]
 ];
 
 // The real extruders and their dies come from data/catalog.json (src/import.js)

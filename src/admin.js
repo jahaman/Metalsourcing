@@ -7,6 +7,7 @@ import { translator } from './i18n.js';
 import { importDies, parseDieList, loadCatalog, catalogVersion } from './import.js';
 import { readFile, size as fileSize } from './files.js';
 import { hashPassword as adminHashPassword } from './auth.js';
+import { PACKING_LABEL, PACKING_EXTRA_LABEL } from './mail.js';
 
 const SPEND_LABEL = { lt50k: '< $50k', '50k-250k': '$50k–250k', '250k-1m': '$250k–1M', '1m-5m': '$1–5M', gt5m: '> $5M' };
 const ORIGIN_LABEL = { any: 'Best total cost', domestic: 'North American mills only', offshore: 'Offshore preferred' };
@@ -208,7 +209,7 @@ async function requestView(db, id, flash) {
 <div class="ms-admin__cols">
   <section class="ms-panel">
     <h2>Customer</h2>
-    <dl class="ms-dl"><dt>Company</dt><dd><b>${e(r.company) || '—'}</b></dd><dt>Name</dt><dd>${e(r.name)}</dd><dt>Email</dt><dd><a href="mailto:${e(r.email)}?subject=${encodeURIComponent('Your request ' + r.ref)}">${e(r.email)}</a></dd><dt>Phone</dt><dd>${e(r.phone) || '—'}</dd><dt>Delivery to</dt><dd>${e([r.city, r.region, r.country].filter(Boolean).join(', ')) || '—'}</dd><dt>Industry</dt><dd>${e(r.industry) || '—'}</dd><dt>Annual purchases</dt><dd>${e(SPEND_LABEL[r.annual_spend] || '—')}</dd><dt>Mill origin</dt><dd>${e(ORIGIN_LABEL[r.origin] || '—')}</dd><dt>Documents</dt><dd>${e(String(r.certs || '').split(',').filter(Boolean).map(c => CERT_LABEL[c] || c).join(', ')) || '—'}</dd><dt>NDA</dt><dd>${r.nda ? '<b>Requested before drawings are reviewed</b>' : 'no'}</dd><dt>Language</dt><dd>${e(r.lang)}</dd><dt>Received</dt><dd>${e(r.created_at)} UTC</dd></dl>
+    <dl class="ms-dl"><dt>Company</dt><dd><b>${e(r.company) || '—'}</b></dd><dt>Name</dt><dd>${e(r.name)}</dd><dt>Email</dt><dd><a href="mailto:${e(r.email)}?subject=${encodeURIComponent('Your request ' + r.ref)}">${e(r.email)}</a></dd><dt>Phone</dt><dd>${e(r.phone) || '—'}</dd><dt>Delivery to</dt><dd>${e([r.city, r.region, r.country].filter(Boolean).join(', ')) || '—'}</dd><dt>Industry</dt><dd>${e(r.industry) || '—'}</dd><dt>Annual purchases</dt><dd>${e(SPEND_LABEL[r.annual_spend] || '—')}</dd><dt>Mill origin</dt><dd>${e(ORIGIN_LABEL[r.origin] || '—')}</dd><dt>Documents</dt><dd>${e(String(r.certs || '').split(',').filter(Boolean).map(c => CERT_LABEL[c] || c).join(', ')) || '—'}</dd><dt>NDA</dt><dd>${r.nda ? '<b>Requested before drawings are reviewed</b>' : 'no'}</dd><dt>Packing</dt><dd>${r.packing ? `<img class="ms-pack-thumb" src="/packing/${e(r.packing)}.svg" alt="" width="72" height="45"> <b>${e(PACKING_LABEL[r.packing] || r.packing)}</b>` : '—'}${r.packing_extras ? `<br>+ ${e(r.packing_extras.split(',').map(x => PACKING_EXTRA_LABEL[x] || x).join(', '))}` : ''}${r.packing_notes ? `<br><i>${e(r.packing_notes)}</i>` : ''}</dd><dt>Language</dt><dd>${e(r.lang)}</dd><dt>Received</dt><dd>${e(r.created_at)} UTC</dd></dl>
     ${files.length ? `<h3>Files</h3><p>${fileLinks(files)}</p>` : ''}
     ${r.message ? `<h3>Message</h3><p class="ms-pre">${e(r.message)}</p>` : ''}
   </section>

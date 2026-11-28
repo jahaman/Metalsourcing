@@ -5,6 +5,9 @@
  */
 import { EmailMessage } from 'cloudflare:email';
 
+export const PACKING_LABEL = { standard: 'Standard bundle (top & bottom wood strapping)', foursided: 'Four-sided wood strapping', lumber: 'Lumber support', wrapped: 'Fully covered, cardboard & shrink wrap', crated: 'Crated bundle' };
+export const PACKING_EXTRA_LABEL = { corners: 'corner boards', layers: 'foam or cardboard between layers', foam: 'foam woven between pieces', film: 'protective film', paper: 'paper interleaving' };
+
 export async function notifyRequest(env, request, items, files, origin) {
 	if (!env.MAILER || !env.MAIL_FROM || !env.MAIL_TO) {
 		return;
@@ -30,6 +33,7 @@ export async function notifyRequest(env, request, items, files, origin) {
 		`Annual aluminum spend: ${request.annual_spend || '—'}`,
 		`Mill origin: ${request.origin}`,
 		request.certs && `Documents: ${request.certs}`,
+		`Packing: ${PACKING_LABEL[request.packing] || request.packing || 'standard'}${request.packing_extras ? ' + ' + request.packing_extras.split(',').map(x => PACKING_EXTRA_LABEL[x] || x).join(', ') : ''}${request.packing_notes ? ` (${request.packing_notes})` : ''}`,
 		request.nda ? 'NDA requested before drawings are shared' : '',
 		'',
 		...lines,

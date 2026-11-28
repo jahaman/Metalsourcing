@@ -39,10 +39,15 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
 
 - **Extruder names and die numbers are admin only.** The public site shows sizes, weights and how many extruders run each profile. Admin → Profiles: pick a shape or search a die number to get each extruder's dies side by side. A request in the admin lists the dies of every line.
 
-- `data/catalog.json` holds the standard dies of four mills, grouped into profiles. Jindal Aluminium (India, offshore) adds 1,358 metric standard sections, matched to shapes by checking the catalog weight. One profile (shape and size) lists every extruder's die for it:
+- `data/catalog.json` holds the standard dies of eight mills (4,664 dies, 3,090 profiles), grouped into profiles. One profile (shape and size) lists every extruder's die for it:
   - Extrudex: 405 dies, from their PDF catalog.
   - Can Art: 576 dies, from canart.com → Standard Shapes.
   - Signature Aluminum Canada: 1,144 dies, from signaturealum.com → Standard Extrusions. The source is in mm and is converted to inches.
+  - Apex Aluminum Extrusions (Langley, BC): 237 dies, from the PDF catalogs on apexextrusions.ca → Standard Shapes (text kept in `data/sources/apex.txt`).
+  - Metra Canada (QC): 123 dies; Metra EAC (Belding, MI): 445; Metra Profile Custom Extrusions (Rome, GA): 381. From Metra's three standard-shape workbooks.
+  - Jindal Aluminium (India, offshore): 1,358 metric standard sections, matched to shapes by checking the catalog weight.
+- The public profile page shows where the mills are (Canada, USA, offshore), from the province / state code of each extruder in the admin.
+- When a catalog's columns can be read two ways (which side of a channel is the height, which thickness is the web), the grouping step keeps the reading whose weight matches the catalog. Structural channels are always deeper than wide.
 - Corner radii (inside fillets, tube and bar corners) are part of a profile and drawn. A die with a 1/4" fillet is a different profile from a sharp-cornered one of the same size. Radii under 1/32" count as sharp.
 - Dies join the same profile when every dimension is within 0.002". This covers sizes written differently, such as 3/16" as 0.187, 0.188 or 4.76 mm.
 - Angles and rectangular tubes are stored longer side first.
@@ -55,16 +60,24 @@ The D1 database `metalsourcing` is created on the first deploy. The tables and s
   ```
   python3 scripts/build_catalog.py data/sources/extrudex.txt data/sources/canart.json data/sources/signature.json /tmp/dies.json
   node scripts/jindal_standard.mjs data/sources/jindal_rows.json /tmp/jindal.json
-  node scripts/group_catalog.mjs data/catalog.json /tmp/dies.json /tmp/jindal.json
+  python3 scripts/metra_apex.py METRA_CANADA.xlsx METRA_EAC.xlsx METRA_PROFILE.xlsx data/sources/apex.txt data/sources/metra_apex_dies.json
+  node scripts/group_catalog.mjs data/catalog.json data/sources/dies_extrudex_canart_signature.json data/sources/jindal_dies.json data/sources/metra_apex_dies.json
   ```
   Then raise `version` in `scripts/group_catalog.mjs`.
 - **Skipped dies:** 9 Signature dies are left out because their listed weight does not match their dimensions (typos in the source), along with Signature's and Can Art's "miscellaneous" shapes. The group script prints the list.
 
 ## Profile library
 
-- `/library` shows existing custom dies as drawings, by category. There are 2,533 from the Jindal catalog: windows and doors, heat sinks, grilles, furniture, machinery, transport and more.
+- `/library` shows existing custom dies as drawings, by category: 2,533 from the Jindal catalog (offshore) and 68 from Metra Profile (US): dock and marine, railing and handrail, shutter and awning, sign frames, window frames. Cards say whether the open die is at a Canadian, US or offshore mill.
+- Metra's custom shapes: `scripts/metra_library_crop.py` cuts each part out of the workbook's combined drawings (part numbers read with tesseract, a few placed by hand) and leaves the labels out; `scripts/metra_library.py` names the images by hash and writes the rows (8th field: the mill).
 - Customers see our reference (L-0123), the weight and the drawing, and add a profile to their quote request with quantities. The mill and its die number show in the admin (request view; Profiles search by die number).
 - `scripts/jindal_library.py` cuts each drawing out of the catalog PDF into `public/lib/<hash>.png`. The file name is a hash, so the die number isn't in it, and the label and the mill's footer are left out. `data/library.json` is loaded into the `library` table when its `version` changes.
+
+## Packing requirements
+
+- The request page asks how the mill should bundle the order: standard bundle (top and bottom wood dunnage), four-sided wood strapping, lumber support, fully covered (cardboard and shrink wrap) or crated bundle, plus options (corner boards, layer separators, foam between pieces, protective film, paper interleaving) and a note for bundle limits or labels.
+- The drawings in `public/packing/` are original greyscale line art made by `scripts/packing_svg.py`.
+- Saved on the request (`packing`, `packing_extras`, `packing_notes`) and shown in the admin request view and the notification email.
 
 ## Customer accounts
 

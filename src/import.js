@@ -86,7 +86,7 @@ export async function importDies(db, items) {
 }
 
 /**
- * The standard catalogs (Extrudex, Can Art, Signature), loaded when data/catalog.json has a new version.
+ * The standard catalogs (Extrudex, Can Art, Signature, Apex, Metra, Jindal), loaded when data/catalog.json has a new version.
  * Removes the placeholder sample data the first time.
  */
 export async function loadCatalog(db, { force = false } = {}) {
@@ -189,7 +189,7 @@ const SHAPE_ALIASES = {
 };
 
 /**
- * The profile library (custom dies drawn in a mill's catalog, data/library.json), loaded when its
+ * The profile library (custom dies drawn in the mills' catalogs: Jindal, Metra; data/library.json), loaded when its
  * version changes. Rows are keyed by image, so ids (and links) stay the same across reloads.
  */
 export async function loadLibrary(db, { force = false } = {}) {
@@ -202,13 +202,14 @@ export async function loadLibrary(db, { force = false } = {}) {
 	await db.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('library', ?)`).bind(LIBRARY.version).run();
 
 	try {
-		const maker = await db.prepare(`SELECT id FROM manufacturers WHERE slug = ?`).bind(LIBRARY.maker).first('id');
+		// Each row may name its mill (8th field); otherwise the file's default mill
+		const makers = Object.fromEntries((await db.prepare(`SELECT id, slug FROM manufacturers`).all()).results.map(r => [r.slug, r.id]));
 
-		if (!maker) throw new Error('library maker missing');
+		if (!makers[LIBRARY.maker]) throw new Error('library maker missing');
 
 		for (const part of chunks(LIBRARY.items, 200)) {
-			await db.prepare(`INSERT INTO library (manufacturer_id, die_number, category, grp, img, kgm, w, h) VALUES ${part.map(([img, kgm, cat, grp, die, w, h]) => `(${[maker, die, cat, grp, img, kgm, w, h].map(sql).join(', ')})`).join(',\n')}
-				ON CONFLICT (img) DO UPDATE SET die_number = excluded.die_number, category = excluded.category, grp = excluded.grp, kgm = excluded.kgm, w = excluded.w, h = excluded.h`).run();
+			await db.prepare(`INSERT INTO library (manufacturer_id, die_number, category, grp, img, kgm, w, h) VALUES ${part.map(([img, kgm, cat, grp, die, w, h, slug]) => `(${[makers[slug] || makers[LIBRARY.maker], die, cat, grp, img, kgm, w, h].map(sql).join(', ')})`).join(',\n')}
+				ON CONFLICT (img) DO UPDATE SET manufacturer_id = excluded.manufacturer_id, die_number = excluded.die_number, category = excluded.category, grp = excluded.grp, kgm = excluded.kgm, w = excluded.w, h = excluded.h`).run();
 		}
 
 		return { items: LIBRARY.items.length };

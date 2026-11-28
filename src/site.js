@@ -1,9 +1,9 @@
 import { SHAPES, drawing, f, trim } from '../public/shapes.js';
-import { e, html, page } from './html.js';
+import { e, html, page, originOf } from './html.js';
 import { resourcesPage } from './resources.js';
 import { libraryPage, SLUGS, libUrl } from './library.js';
 import { ACCEPT, MAX_FILE, MAX_FILES } from './files.js';
-import { PRODUCTS, SPEND, CERTS } from './api.js';
+import { PRODUCTS, SPEND, CERTS, PACKING, PACKING_EXTRAS } from './api.js';
 
 const INDUSTRIES = ['transport', 'building', 'electrical', 'machinery', 'marine', 'energy', 'consumer', 'aerospace', 'other'];
 import { shapeCounts, listProfiles, getProfile, options, manufacturers, search } from './catalog.js';
@@ -270,7 +270,7 @@ async function profilePage(c, id) {
 	const dims = def.params.concat((def.radii || []).filter(([k]) => p.dims[k] > 0)).map(([k, label]) => `<tr><th>${e(label)}</th><td>${f(p.dims[k])}</td><td class="ms-mono">${trim(p.dims[k])}" · ${trim(p.dims[k] * 25.4)} mm</td></tr>`).join('');
 	// Extruder names and die numbers stay in the admin; customers see how many mills run it
 	const mills = new Set(p.dies.map(d => d.manufacturer_id)).size;
-	const origins = [...new Set(p.dies.map(d => /^(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE)$/.test(d.province || '') ? t('origin_canada') : t('origin_offshore_short')))];
+	const origins = ['canada', 'usa', 'offshore'].filter(o => p.dies.some(d => originOf(d.province) === o)).map(o => t(o === 'offshore' ? 'origin_offshore_short' : 'origin_' + o));
 	const styles = [...new Set(p.dies.map(d => d.notes).filter(Boolean))];
 	const dies = mills ? `<p class="ms-avail"><b>${e(mills === 1 ? t('available_from_1') : t('available_from', mills))}</b> <span class="ms-badge">${origins.map(e).join(' · ')}</span><br><span class="ms-hint">${e(t('standard_die'))}</span></p>${styles.length ? `<p class="ms-hint">${styles.map(e).join(' · ')}</p>` : ''}`
 		: `<p class="ms-hint">${e(t('matches_none'))}</p>`;
@@ -393,6 +393,13 @@ async function requestPage(c) {
           <p class="ms-hint">${e(t('lines_products_hint'))}</p>
           <div data-lines="product"></div>
           <button type="button" class="ms-btn" data-add-line="product">+ ${e(t('add_product'))}</button>
+        </section>
+        <section class="ms-panel ms-packing">
+          <h2>${e(t('packing_title'))}</h2>
+          <p class="ms-hint">${e(t('packing_hint'))}</p>
+          <div class="ms-packing__grid" role="radiogroup" aria-label="${e(t('packing_title'))}">${PACKING.map(k => `<label class="ms-pack"><input type="radio" name="packing" value="${k}"${k === 'standard' ? ' checked' : ''}><img src="/packing/${k}.svg" alt="" width="180" height="112" loading="lazy"><b>${e(t('pack_' + k))}</b><small>${e(t('pack_' + k + '_hint'))}</small></label>`).join('')}</div>
+          <fieldset class="ms-field ms-choices ms-packing__extras"><legend>${e(t('packing_extras'))}</legend>${PACKING_EXTRAS.map(k => `<label class="ms-check"><input type="checkbox" name="packing_extras" value="${k}"> ${e(t('packx_' + k))}</label>`).join('')}</fieldset>
+          <label class="ms-field"><span>${e(t('packing_notes'))}</span><input name="packing_notes" maxlength="300" placeholder="${e(t('packing_notes_ph'))}"></label>
         </section>
       </div>
       <aside class="ms-request__contact ms-panel">

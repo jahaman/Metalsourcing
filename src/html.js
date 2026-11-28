@@ -4,6 +4,14 @@ export function e(value) {
 	return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// Where a mill is, from the province / state code kept in the admin: canada, usa or offshore
+const CA = /^(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)$/;
+const US = /^(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|USA?)$/;
+export function originOf(province) {
+	const p = String(province || '').trim().toUpperCase();
+	return CA.test(p) ? 'canada' : US.test(p) ? 'usa' : 'offshore';
+}
+
 export function html(body, init = {}) {
 	return new Response(body, {
 		status: init.status || 200,
